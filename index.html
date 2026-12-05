@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modern-Tower, draft 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F1F3F1; --panel:rgba(246,248,247,.94); --ink:#1E2B3A; --muted:#5B6773;
+  --line:#CDD4D1; --accent:#F2B705; --accent-ink:#3A2C00; --sage:#5E7D6A; --sky:#D6E2E6;
+  --shadow:0 10px 30px rgba(30,43,58,.18);
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#141B23; --panel:rgba(24,32,41,.94); --ink:#E8ECEE; --muted:#9AA6B0; --line:#33404C;
+  --accent:#F2B705; --accent-ink:#2A2000; --sage:#8DB39A; --sky:#1B2731; --shadow:0 10px 30px rgba(0,0,0,.45);
+}}
+:root[data-theme="dark"]{
+  --paper:#141B23; --panel:rgba(24,32,41,.94); --ink:#E8ECEE; --muted:#9AA6B0; --line:#33404C;
+  --accent:#F2B705; --accent-ink:#2A2000; --sage:#8DB39A; --sky:#1B2731; --shadow:0 10px 30px rgba(0,0,0,.45);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.45 "Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%;outline:none}
+
+.panel{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:16px;width:300px;max-height:calc(100% - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow:auto;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 18px 14px}
+h1{font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 6px;letter-spacing:.2px}
+.sub{color:var(--muted);margin:0 0 14px;max-width:34ch}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:0 0 16px;padding:10px 12px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);border-radius:0 8px 8px 0}
+.facts dt{color:var(--muted);font-size:13px}.facts dd{margin:0 0 4px;font-weight:600}
+.changes{margin:0 0 4px}
+.changes-title{font-weight:600;margin:0 0 4px}
+.changes ul{margin:0;padding-left:18px;color:var(--muted);font-size:14px}
+.changes li{margin:0 0 3px}
+h2{font:600 13px/1 "Barlow",sans-serif;color:var(--muted);margin:16px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);font:600 14px "Barlow",sans-serif;padding:9px 0;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.rooms{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rooms button{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:8px;border:0;background:transparent;color:var(--ink);
+  font:500 15px "Barlow",sans-serif;padding:6px 8px;border-radius:7px;cursor:pointer;text-align:left}
+.rooms .list-head{color:var(--muted);font-size:13px;font-weight:600;padding:10px 8px 2px}
+.rooms button span{color:var(--muted);font-size:13px;white-space:nowrap}
+.rooms button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.rooms button[aria-current="true"]{background:var(--accent);color:var(--accent-ink)}
+.rooms button[aria-current="true"] span{color:var(--accent-ink)}
+.toggles{display:grid;gap:6px}
+.toggles label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.toggles input{width:18px;height:18px;accent-color:var(--ink)}
+.hint{color:var(--muted);font-size:13px;margin:14px 0 0}
+.seg.lv{grid-template-columns:repeat(5,1fr)}
+.warn{font-size:13px;color:var(--muted);margin:0 0 14px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}
+.lift{display:none;gap:4px;align-items:center;margin-left:4px}
+.lift span{color:var(--muted);font-size:13px;margin-right:2px}
+.lift button{border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--ink);font:600 13px "Barlow",sans-serif;padding:6px 9px;cursor:pointer}
+.lift button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+body.walking .lift{display:flex}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.card{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));width:300px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 16px;display:none}
+.card.show{display:block}
+.card h3{font:700 24px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 2px;padding-right:28px}
+.card .dims{border-collapse:collapse;margin:2px 0 12px;width:100%;font-size:14px}
+.card .dims th{color:var(--muted);font-weight:500;text-align:left;padding:3px 10px 3px 0;white-space:nowrap}
+.card .dims td{padding:3px 0;font-weight:600}
+.card .dims td span{color:var(--muted);font-weight:400}
+.card .dims tr.part th{padding-top:8px;color:var(--ink)}
+.card p{margin:0}
+.card .close{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
+.card .close:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.sheet-toggle{display:none}
+.est-open{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 14px;border:0;border-radius:10px;background:var(--ink);color:var(--paper);
+  font:600 15px "Barlow",sans-serif;padding:11px 14px;cursor:pointer;text-align:left;gap:8px}
+.est-open span{font-weight:500;opacity:.8;white-space:nowrap}
+.est{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--ink) 45%,transparent);display:flex;justify-content:center;align-items:flex-start;
+  overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+.est[hidden]{display:none}
+.est-inner{position:relative;background:var(--paper);color:var(--ink);border-radius:16px;box-shadow:var(--shadow);max-width:860px;width:100%;padding:28px 28px 22px}
+.est-close{position:absolute;top:14px;right:14px;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font-size:22px;cursor:pointer}
+.est-kicker{margin:0;color:var(--muted);font-size:14px}
+.est h2{font:700 34px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:4px 0 8px}
+.est-total{font:700 40px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 8px;padding:10px 14px;border-left:5px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:0 10px 10px 0}
+.est-total small{display:block;font:500 15px "Barlow",sans-serif;color:var(--muted);margin-top:4px}
+.est-sub{color:var(--muted);margin:0 0 16px;max-width:70ch}
+.est h3{font:600 14px "Barlow",sans-serif;color:var(--muted);margin:22px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.est table{width:100%;border-collapse:collapse;font-size:15px}
+.est th,.est td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.est td.n,.est th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.est tr.tot td{font-weight:700;border-bottom:2px solid var(--ink)}
+.est tr.grand td{font-weight:700;font-size:17px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.est-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 18px;margin:0}
+.est-q div{border-bottom:1px solid var(--line);padding:4px 0}
+.est-q dt{color:var(--muted);font-size:13px}.est-q dd{margin:0;font-weight:600}
+.est details{border:1px solid var(--line);border-radius:10px;margin:0 0 8px;overflow:hidden}
+.est summary{cursor:pointer;padding:10px 14px;font-weight:600;display:flex;justify-content:space-between;gap:10px;list-style:none}
+.est summary::-webkit-details-marker{display:none}
+.est summary::before{content:"▸";margin-right:8px;color:var(--muted)}
+.est details[open] summary::before{content:"▾"}
+.est summary span:first-child{flex:1}
+.est summary .n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.est .scroll{overflow-x:auto}
+.est .note{display:block;color:var(--muted);font-size:13px}
+.est .tag{font-size:11px;font-weight:600;color:var(--accent-ink);background:var(--accent);border-radius:4px;padding:1px 5px;margin-left:4px}
+.est-notes,.est-src{margin:0;padding-left:18px;color:var(--muted)}
+.est-notes li,.est-src li{margin:0 0 6px}
+.est a{color:var(--ink)}
+.walk-hud{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-left:4px solid var(--accent);
+  border-radius:12px;box-shadow:var(--shadow);padding:6px 6px 6px 14px}
+.walk-room{font:700 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.walk-exit{border:0;border-radius:8px;background:var(--ink);color:var(--paper);font:600 14px "Barlow",sans-serif;padding:8px 12px;cursor:pointer}
+.walk-help{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));margin:0;display:none;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;color:var(--muted);font-size:14px;max-width:min(560px,90vw);text-align:center}
+.joy{position:fixed;left:24px;bottom:calc(28px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;display:none;
+  background:color-mix(in srgb,var(--panel) 70%,transparent);border:2px solid var(--line);touch-action:none}
+.joy-knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--ink);opacity:.85}
+body.walking .walk-hud{display:flex}
+body.walking .walk-help{display:block}
+body.walking.touch .walk-help{display:none}
+body.walking.touch .joy{display:block}
+body.walking .card{display:none}
+.panel-close{position:absolute;top:12px;right:12px;width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+.panel-close:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.panel-open{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:16px;display:none;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:600 15px "Barlow",sans-serif;padding:9px 14px;box-shadow:var(--shadow);cursor:pointer}
+body.panel-hidden .panel{display:none}
+body.panel-hidden .panel-open{display:block}
+h1{padding-right:40px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:500}
+
+@media (max-width:720px){
+  .walk-room{font-size:19px}
+  .est{padding:0}
+  .est-inner{border-radius:0;min-height:100%;padding:22px 16px}
+  .est h2{font-size:28px}.est-total{font-size:30px}
+  .est table{font-size:14px}
+  .panel{top:auto;left:0;right:0;bottom:0;width:auto;border-radius:16px 16px 0 0;max-height:52%;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));transition:transform .25s ease}
+  .panel.collapsed{transform:translateY(calc(100% - 64px - env(safe-area-inset-bottom,0px)))}
+  .sheet-toggle{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:transparent;color:var(--ink);padding:4px 0 10px;cursor:pointer;font:600 15px "Barlow",sans-serif}
+  .panel-close,.panel-open{display:none !important}
+  body.panel-hidden .panel{display:block}
+  .sheet-toggle::before{content:"";position:absolute;left:50%;top:6px;width:40px;height:4px;border-radius:2px;background:var(--line);transform:translateX(-50%)}
+  h1{font-size:26px}
+  .card{left:12px;right:12px;width:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+}
+@media (prefers-reduced-motion:reduce){.panel{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage" aria-label="3D model of the house. Drag to rotate, scroll or pinch to zoom."></div>
+<div id="loading">Loading the 3D model (about 12 MB)</div>
+
+<button class="panel-open" id="panelOpen" aria-controls="panel" aria-expanded="false">☰ Views and rooms</button>
+<aside class="panel" id="panel">
+  <button class="panel-close" id="panelClose" aria-controls="panel" aria-label="Hide panel" title="Hide panel">‹</button>
+  <button class="sheet-toggle" id="sheetToggle" aria-expanded="true"><span>Views and rooms</span><span id="sheetIcon">Hide</span></button>
+  <h1>Modern-Tower</h1>
+  <p class="sub">Draft <span id="draftNo">1</span>: an ultra-modern three-storey house with a roof terrace, on the same 70 by 100 ft plot.</p>
+  <dl class="facts">
+    <div><dt>Storeys</dt><dd>3 + roof</dd></div>
+    <div><dt>Floor area</dt><dd id="fGfa"></dd></div>
+    <div><dt>Bedrooms</dt><dd>5, all en suite</dd></div>
+    <div><dt>Height</dt><dd id="fHeight"></dd></div>
+  </dl>
+  <p class="warn">Design visualisation and rough budget only, not construction drawings. A licensed structural engineer must design the frame after a soil test, and the district assembly must approve the permit.</p>
+  <button class="est-open" id="estOpen">Material and cost estimate <span id="estTeaser"></span></button>
+  <div class="changes">
+    <p class="changes-title">New in draft 2</p>
+    <ul>
+      <li>No lift: the shaft became a cloak room downstairs and bigger landings upstairs.</li>
+      <li>Water tanks moved onto the roof of the stair core, so a leak would run into the stair and never into a bedroom. Waterproofing method in the estimate.</li>
+      <li>Roller shutter on the guest-suite window; modern chairs, tables, bar stools, AC units and CCTV cameras.</li>
+    </ul>
+    <p class="changes-title">From draft 1</p>
+    <ul>
+      <li>Concept A "Floating Box": three storeys plus a roof, with a timber master lounge cantilevered over the garage front.</li>
+      <li>Double-height entrance and living room and a feature stair.</li>
+      <li>Pool, outdoor kitchen, gatehouse, 3-car garage with EV charger, solar roof.</li>
+      <li>Pick a floor below to see it on its own; walk mode goes up the stairs.</li>
+    </ul>
+  </div>
+
+  <h2>View</h2>
+  <div class="seg" role="group" aria-label="Camera view">
+    <button data-view="plan" aria-pressed="true">Plan</button>
+    <button data-view="3d" aria-pressed="false">3D</button>
+    <button data-view="outside" aria-pressed="false">Outside</button>
+    <button data-view="walk" aria-pressed="false">Walk</button>
+  </div>
+
+  <h2>Floor</h2>
+  <div class="seg lv" role="group" aria-label="Floor" id="lvSeg">
+    <button data-lv="all" aria-pressed="true">All</button>
+    <button data-lv="0" aria-pressed="false">Ground</button>
+    <button data-lv="1" aria-pressed="false">First</button>
+    <button data-lv="2" aria-pressed="false">Second</button>
+    <button data-lv="3" aria-pressed="false">Roof</button>
+  </div>
+
+  <h2>Rooms</h2>
+  <ul class="rooms" id="roomList"></ul>
+
+  <h2>Show</h2>
+  <div class="toggles">
+    <label><input type="checkbox" id="tRoof"> Roof</label>
+    <label><input type="checkbox" id="tFurn" checked> Furniture</label>
+    <label><input type="checkbox" id="tLabels" checked> Room names</label>
+    <label><input type="checkbox" id="tCut"> Lower the walls of the chosen floor</label>
+    <label><input type="checkbox" id="tFence" checked> Boundary wall</label>
+  </div>
+  <p class="hint" id="hint">Drag to turn the model. Scroll to zoom. Right-drag to move around. Click any room for details.</p>
+</aside>
+
+<div class="est" id="est" role="dialog" aria-modal="true" aria-labelledby="estTitle" hidden>
+  <div class="est-inner">
+    <button class="est-close" id="estClose" aria-label="Close estimate">×</button>
+    <p class="est-kicker">Rough estimate, prices as of <span id="estDate"></span></p>
+    <h2 id="estTitle">What it could cost to build</h2>
+    <p class="est-total" id="estTotal"></p>
+    <p class="est-sub" id="estScope"></p>
+    <table class="est-sum" id="estSum"></table>
+    <div id="estCheaper"></div>
+    <h3>Key quantities from the model</h3>
+    <dl class="est-q" id="estQ"></dl>
+    <h3>Line by line</h3>
+    <div id="estDetail"></div>
+    <h3>How to read this</h3>
+    <ul class="est-notes">
+      <li id="estPrices"></li>
+      <li id="estMethod"></li>
+      <li>The structure (foundations, columns, beams, slabs, the 1.8 m cantilever) is priced from rules of thumb. A licensed structural engineer must design it after a soil investigation, and their design can move these lines a lot.</li>
+      <li id="estCheck"></li>
+      <li>Before building, get a Bill of Quantities from a GhIS-licensed quantity surveyor based on proper drawings. This estimate is for planning only.</li>
+    </ul>
+    <h3>Sources</h3>
+    <ul class="est-src" id="estSrc"></ul>
+  </div>
+</div>
+
+<div class="walk-hud" id="walkHud" aria-live="polite">
+  <span class="walk-room" id="walkRoom">Front yard</span>
+  <span class="lift" id="liftBtns"><span>Lift</span><button data-stop="0">G</button><button data-stop="1">1</button><button data-stop="2">2</button></span>
+  <button class="walk-exit" id="walkExit">Exit walk</button>
+</div>
+<p class="walk-help" id="walkHelp">W A S D or arrow keys to walk, and walk onto the stairs to climb. Drag to look around. Hold Shift to go faster. Pick a room in the list to jump there.</p>
+<div class="joy" id="joy" aria-hidden="true"><div class="joy-knob" id="joyKnob"></div></div>
+
+<section class="card" id="card" aria-live="polite">
+  <button class="close" id="cardClose" aria-label="Close room details">×</button>
+  <h3 id="cName"></h3>
+  <table class="dims" id="cDims"></table>
+  <p id="cNote"></p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script id="glb" type="application/octet-stream"></script>
+<script>window.GLB_URL = "model.glb";</script>
+<script>
+const DATA = {"draft":2,"levels":[{"name":"Ground","z":0.0,"h":3.2},{"name":"First","z":3.4,"h":3.0},{"name":"Second","z":6.6,"h":3.0},{"name":"Roof","z":9.8,"h":2.6}],"rooms":[{"n":"Office","lv":0,"t":"in","parts":[[1.9,6.0,5.4,10.0]],"m":"oak","note":"Home office at the front, behind the stone feature wall, with its own door from the entrance foyer, so visitors never pass the private rooms."},{"n":"Entrance Foyer","lv":0,"t":"in","parts":[[5.4,6.0,10.24,10.0]],"m":"porcelain","note":"Double-height entrance (about 6.4 m) behind a tall timber pivot door and full-height glass. The library and the master lounge look down into it from the first floor."},{"n":"Stair","lv":0,"t":"stair","parts":[[1.9,10.0,4.4,15.0]],"m":"porcelain","note":"U-shaped feature stair with floating timber treads, a glass balustrade and timber fins on the outside wall. 17 cm risers, 28 cm treads, 1.1 m flights. The two water tanks sit on the roof of this stair core, so if they ever leak, the water runs into the stair and not into a bedroom."},{"n":"Guest WC","lv":0,"t":"in","parts":[[4.4,10.0,5.9,12.2]],"m":"tile_bath","note":"Powder room for visitors, off the hall."},{"n":"Hall","lv":0,"t":"in","parts":[[5.9,10.0,8.4,12.2]],"m":"porcelain","note":"Links the foyer to the gallery, the guest WC and the lift."},{"n":"Cloak Room","lv":0,"t":"in","parts":[[8.4,10.0,10.24,12.2]],"m":"porcelain","note":"Coats, shoes and storage by the entrance."},{"n":"Gallery","lv":0,"t":"in","parts":[[5.9,12.2,10.24,15.2],[4.4,12.2,5.9,15.0],[5.9,15.2,8.4,18.2]],"m":"porcelain","note":"Wide art gallery corridor from the hall to the living room, with doors to the garage, guest suite, laundry route and prayer room."},{"n":"Prayer Room","lv":0,"t":"in","parts":[[1.9,15.0,5.9,18.2]],"m":"oak","note":"Quiet room with prayer mats and a low shelf, window to the side garden."},{"n":"Guest Bath","lv":0,"t":"in","parts":[[8.4,15.2,10.24,18.2]],"m":"tile_bath","note":"Shower, toilet and basin, en suite to the guest suite."},{"n":"Guest Suite","lv":0,"t":"in","parts":[[10.24,14.0,14.9,18.2]],"m":"oak","note":"Ground-floor bedroom with its own bathroom: for visitors or older relatives who should not climb stairs."},{"n":"Living","lv":0,"t":"in","parts":[[1.9,18.2,8.4,24.2]],"m":"porcelain","note":"Double-height living room: full-height glass to the west and big sliding doors onto the pool terrace. The family lounge upstairs looks down into it."},{"n":"Dining","lv":0,"t":"in","parts":[[8.4,18.2,11.9,24.2]],"m":"porcelain","note":"Open to the living room and the kitchen, with sliding doors to the pool terrace. Seats eight."},{"n":"Kitchen","lv":0,"t":"in","parts":[[11.9,18.2,14.9,24.2]],"m":"porcelain","note":"Show kitchen with an island and breakfast stools. Cooking counter, sink counter and a tall fridge; the pantry is behind."},{"n":"Pantry","lv":0,"t":"in","parts":[[14.9,18.2,17.4,21.2]],"m":"tile","note":"Walk-in pantry and scullery behind the kitchen, with a freezer."},{"n":"Laundry","lv":0,"t":"in","parts":[[14.9,21.2,17.4,24.2]],"m":"tile","note":"Washer, dryer and a utility sink, with a door straight out to the drying area."},{"n":"Garage","lv":0,"t":"in","parts":[[10.24,7.8,19.44,14.0]],"m":"concrete","note":"Enclosed garage for three cars behind three sectional doors, with an EV charger. The timber master-lounge box cantilevers 1.8 m over the garage front."},{"n":"Library","lv":1,"t":"in","parts":[[1.9,6.0,5.4,10.0]],"m":"oak","note":"Book-lined reading room above the office, with stone outside and a glass balustrade over the foyer."},{"n":"Foyer Void","lv":1,"t":"void","parts":[[5.4,6.0,10.24,10.0]],"m":"porcelain","note":"Open to the entrance foyer below."},{"n":"Master Lounge","lv":1,"t":"in","parts":[[10.24,6.0,14.9,10.0]],"m":"oak","note":"The floating timber box: a private sitting room for the master suite, cantilevering 1.8 m over the driveway, glass on three sides. The cantilever needs the structural engineer's design."},{"n":"Master Walk-in","lv":1,"t":"in","parts":[[14.9,7.8,17.4,10.0]],"m":"oak","note":"Walk-in wardrobe between the master bath and the lounge."},{"n":"Master Balcony","lv":1,"t":"terrace","parts":[[17.4,7.8,19.44,10.0]],"m":"deck","note":"Small private balcony off the master bath."},{"n":"Stair","lv":1,"t":"stair","parts":[[1.9,10.0,4.4,15.0]],"m":"porcelain","note":"U-shaped feature stair with floating timber treads, a glass balustrade and timber fins on the outside wall. 17 cm risers, 28 cm treads, 1.1 m flights. The two water tanks sit on the roof of this stair core, so if they ever leak, the water runs into the stair and not into a bedroom."},{"n":"Landing","lv":1,"t":"in","parts":[[4.4,10.0,8.4,12.2],[8.4,10.0,10.24,12.2]],"m":"porcelain","note":"Open landing between the stair and the rooms; on the first floor it looks down into the double-height entrance."},{"n":"Master Bedroom","lv":1,"t":"in","parts":[[10.24,10.0,14.9,14.6]],"m":"oak","note":"Master bedroom with the lounge at its foot, en-suite bath and walk-in wardrobe."},{"n":"Master Bath","lv":1,"t":"in","parts":[[14.9,10.0,19.44,14.0]],"m":"tile_bath","note":"Freestanding bath, walk-in shower, double vanity and toilet."},{"n":"Corridor","lv":1,"t":"in","parts":[[4.4,12.2,10.24,13.6],[4.4,13.6,6.9,15.0]],"m":"oak","note":"Links the stair and lift to the rooms on this floor. The stair arrives at its west end."},{"n":"Study","lv":1,"t":"in","parts":[[1.9,15.0,6.9,18.2]],"m":"oak","note":"Children's study or second office: two desks and bookshelves."},{"n":"Upper Hall","lv":1,"t":"in","parts":[[6.9,13.6,8.4,16.0],[6.9,16.0,10.24,18.2]],"m":"oak","note":"Leads from the corridor to Bedroom 2, the study and the family lounge."},{"n":"Bedroom 2 Bath","lv":1,"t":"in","parts":[[8.4,13.6,10.24,16.0]],"m":"tile_bath","note":"Shower, toilet and basin, en suite to Bedroom 2."},{"n":"Bedroom 2","lv":1,"t":"in","parts":[[10.24,14.6,14.9,18.2]],"m":"oak","note":"Double bedroom with an en-suite bath and a desk by the window."},{"n":"Living Void","lv":1,"t":"void","parts":[[1.9,18.2,5.4,24.2]],"m":"porcelain","note":"Open to the living room below: tall glass on two sides."},{"n":"Family Lounge","lv":1,"t":"in","parts":[[5.4,18.2,10.24,24.2]],"m":"oak","note":"Upstairs TV lounge for the family, overlooking the double-height living room."},{"n":"Bedroom 3 Bath","lv":1,"t":"in","parts":[[10.24,18.2,12.6,20.2]],"m":"tile_bath","note":"Shower, toilet and basin, en suite to Bedroom 3."},{"n":"Bedroom 3 Walk-in","lv":1,"t":"in","parts":[[12.6,18.2,14.9,20.2]],"m":"oak","note":"Walk-in wardrobe for Bedroom 3."},{"n":"Bedroom 3","lv":1,"t":"in","parts":[[10.24,20.2,14.9,24.2]],"m":"oak","note":"Double bedroom with an en-suite bath, walk-in wardrobe and a desk. Timber fins shade its east window."},{"n":"Front Terrace","lv":2,"t":"terrace","parts":[[1.9,6.0,10.24,10.0]],"m":"deck","note":"Roof terrace over the library and foyer, facing the road, with loungers and an outdoor sofa behind a glass balustrade."},{"n":"Stair","lv":2,"t":"stair","parts":[[1.9,10.0,4.4,15.0]],"m":"porcelain","note":"U-shaped feature stair with floating timber treads, a glass balustrade and timber fins on the outside wall. 17 cm risers, 28 cm treads, 1.1 m flights. The two water tanks sit on the roof of this stair core, so if they ever leak, the water runs into the stair and not into a bedroom."},{"n":"Landing","lv":2,"t":"in","parts":[[4.4,10.0,8.4,12.2],[8.4,10.0,10.24,12.2]],"m":"porcelain","note":"Open landing between the stair and the rooms; on the first floor it looks down into the double-height entrance."},{"n":"Gym","lv":2,"t":"in","parts":[[10.24,10.0,14.9,16.4]],"m":"rubber","note":"Home gym: two treadmills, a weights rack, a bench and a mirror wall, with glass on two sides."},{"n":"Corridor","lv":2,"t":"in","parts":[[4.4,12.2,10.24,13.6],[4.4,13.6,5.6,15.0]],"m":"oak","note":"Links the stair and lift to the rooms on this floor. The stair arrives at its west end."},{"n":"Cinema","lv":2,"t":"in","parts":[[5.6,13.6,8.4,15.0],[4.4,15.0,8.4,18.2]],"m":"carpet","note":"Home cinema: five recliners on two tiers facing a 3.2 m screen. No windows, so it can be fully dark."},{"n":"Sky Hall","lv":2,"t":"in","parts":[[8.4,13.6,10.24,18.2]],"m":"oak","note":"Links the corridor to the sky lounge."},{"n":"Bedroom 4 Bath","lv":2,"t":"in","parts":[[10.24,16.4,12.6,18.2]],"m":"tile_bath","note":"Shower, toilet and basin, en suite to Bedroom 4."},{"n":"Bedroom 4 Walk-in","lv":2,"t":"in","parts":[[12.6,16.4,14.9,18.2]],"m":"oak","note":"Walk-in wardrobe for Bedroom 4."},{"n":"Bedroom 4","lv":2,"t":"in","parts":[[10.24,18.2,14.9,24.2]],"m":"oak","note":"Double bedroom on the top floor with an en-suite bath, walk-in wardrobe and a desk."},{"n":"Sky Lounge","lv":2,"t":"in","parts":[[5.4,18.2,10.24,24.2]],"m":"oak","note":"Top-floor lounge with a bar, opening through sliding glass onto the sky terrace."},{"n":"Sky Terrace","lv":2,"t":"terrace","parts":[[1.9,15.0,4.4,18.2],[1.9,18.2,5.4,24.2]],"m":"deck","note":"West-facing roof terrace under a timber pergola, with loungers and an outdoor dining table."},{"n":"Stair","lv":3,"t":"stair","parts":[[1.9,10.0,4.4,15.0]],"m":"porcelain","note":"U-shaped feature stair with floating timber treads, a glass balustrade and timber fins on the outside wall. 17 cm risers, 28 cm treads, 1.1 m flights. The two water tanks sit on the roof of this stair core, so if they ever leak, the water runs into the stair and not into a bedroom."},{"n":"Solar Roof","lv":3,"t":"roof","parts":[[4.4,10.0,10.24,12.2],[10.24,10.0,14.9,12.2],[4.4,12.2,14.9,18.2]],"m":"roof_flat","note":"Flat roof with about 22 solar panels (about 10 kWp), reached from the stair head for cleaning. A steel cat ladder climbs the stair head to the tank platform: two tanks of about 2,800 L each, about 12.6 m up, which gives good water pressure on every floor."},{"n":"AC Deck","lv":3,"t":"roof","parts":[[10.24,18.2,14.9,24.2]],"m":"roof_flat","note":"AC outdoor units behind a louvre screen."},{"n":"Upper Roof","lv":3,"t":"roof","parts":[[5.4,18.2,10.24,24.2]],"m":"roof_flat","note":"Flat roof over the sky lounge with outdoor AC units."},{"n":"Pool","lv":0,"t":"out","parts":[[6.0,25.0,15.0,28.5]],"m":"paving","note":"8.5 x 3.5 m pool with a stone deck and loungers, between the living room and the back wall.","outdoor":true},{"n":"Outdoor kitchen","lv":0,"t":"out","parts":[[15.6,24.2,19.6,26.8]],"m":"paving","note":"BBQ grill, sink and counter with bar stools, under a timber pergola beside the pool.","outdoor":true},{"n":"Drying area","lv":0,"t":"out","parts":[[16.0,26.8,20.8,30.2]],"m":"paving","note":"Clothes lines on a paved yard, next to the laundry door.","outdoor":true},{"n":"Playground","lv":0,"t":"out","parts":[[0.6,25.0,4.8,29.9]],"m":"paving","note":"Swing, slide and sandpit on a soft play mat, back left.","outdoor":true},{"n":"Gatehouse","lv":0,"t":"out","parts":[[0.6,0.6,3.4,3.4]],"m":"paving","note":"Small guard post by the pedestrian gate, with a desk, video intercom and CCTV monitor.","outdoor":true},{"n":"Driveway","lv":0,"t":"out","parts":[[10.24,0.15,19.44,7.8]],"m":"paving","note":"Automated sliding gate (9.2 m), paved apron and a short ramp up into the garage.","outdoor":true},{"n":"Front walkway","lv":0,"t":"out","parts":[[3.8,0.15,5.2,4.6],[3.8,4.6,10.24,6.0]],"m":"paving","note":"From the pedestrian gate past the gatehouse to the entrance canopy.","outdoor":true}],"floors":[[1.9,6.0,5.4,10.0,0.0],[5.4,6.0,10.24,10.0,0.0],[1.9,10.0,4.4,15.0,0.0],[4.4,10.0,5.9,12.2,0.0],[5.9,10.0,8.4,12.2,0.0],[8.4,10.0,10.24,12.2,0.0],[5.9,12.2,10.24,15.2,0.0],[4.4,12.2,5.9,15.0,0.0],[5.9,15.2,8.4,18.2,0.0],[1.9,15.0,5.9,18.2,0.0],[8.4,15.2,10.24,18.2,0.0],[10.24,14.0,14.9,18.2,0.0],[1.9,18.2,8.4,24.2,0.0],[8.4,18.2,11.9,24.2,0.0],[11.9,18.2,14.9,24.2,0.0],[14.9,18.2,17.4,21.2,0.0],[14.9,21.2,17.4,24.2,0.0],[10.24,7.8,19.44,14.0,0.0],[1.9,6.0,5.4,10.0,3.4],[10.24,6.0,14.9,10.0,3.4],[14.9,7.8,17.4,10.0,3.4],[17.4,7.8,19.44,10.0,3.4],[1.9,14.1,4.4,15.0,3.4],[4.4,10.0,8.4,12.2,3.4],[8.4,10.0,10.24,12.2,3.4],[10.24,10.0,14.9,14.6,3.4],[14.9,10.0,19.44,14.0,3.4],[4.4,12.2,10.24,13.6,3.4],[4.4,13.6,6.9,15.0,3.4],[1.9,15.0,6.9,18.2,3.4],[6.9,13.6,8.4,16.0,3.4],[6.9,16.0,10.24,18.2,3.4],[8.4,13.6,10.24,16.0,3.4],[10.24,14.6,14.9,18.2,3.4],[5.4,18.2,10.24,24.2,3.4],[10.24,18.2,12.6,20.2,3.4],[12.6,18.2,14.9,20.2,3.4],[10.24,20.2,14.9,24.2,3.4],[1.9,6.0,10.24,10.0,6.6],[1.9,14.1,4.4,15.0,6.6],[4.4,10.0,8.4,12.2,6.6],[8.4,10.0,10.24,12.2,6.6],[10.24,10.0,14.9,16.4,6.6],[4.4,12.2,10.24,13.6,6.6],[4.4,13.6,5.6,15.0,6.6],[5.6,13.6,8.4,15.0,6.6],[4.4,15.0,8.4,18.2,6.6],[8.4,13.6,10.24,18.2,6.6],[10.24,16.4,12.6,18.2,6.6],[12.6,16.4,14.9,18.2,6.6],[10.24,18.2,14.9,24.2,6.6],[5.4,18.2,10.24,24.2,6.6],[1.9,15.0,4.4,18.2,6.6],[1.9,18.2,5.4,24.2,6.6],[1.9,14.1,4.4,15.0,9.8],[4.4,10.0,10.24,12.2,9.8],[10.24,10.0,14.9,12.2,9.8],[4.4,12.2,14.9,18.2,9.8],[10.24,18.2,14.9,24.2,9.8],[5.4,18.2,10.24,24.2,9.8],[14.9,18.2,17.4,21.2,3.4],[14.9,21.2,17.4,24.2,3.4],[10.24,6.0,14.9,10.0,6.6],[14.9,7.8,17.4,10.0,6.6],[14.9,10.0,19.44,14.0,6.6],[1.9,10.0,4.4,15.0,12.6],[5.4,4.6,10.24,6.0,-0.15],[5.4,4.1,10.24,4.6,-0.3],[0.6,0.6,3.4,3.4,-0.30000000000000004]],"ramps":[[3.21,11.3,4.325,14.1,1.7,0.0],[2.0,10.075,4.325,11.3,1.7,1.7],[2.0,11.3,3.11,14.1,1.7,3.4],[3.21,11.3,4.325,14.1,5.0,3.4],[2.0,10.075,4.325,11.3,5.0,5.0],[2.0,11.3,3.11,14.1,5.0,6.6],[3.21,11.3,4.325,14.1,8.2,6.6],[2.0,10.075,4.325,11.3,8.2,8.2],[2.0,11.3,3.11,14.1,8.2,9.8],[10.24,5.8,19.44,7.8,-0.45,0.0]],"collide":[[5.325,5.9,5.6,6.1,0.0,3.2],[6.9,5.9,7.1,6.1,0.0,3.2],[8.7,5.9,8.9,6.1,0.0,3.2],[10.04,5.9,10.34,6.1,0.0,3.2],[1.8,5.9,2.6,6.1,0.0,3.2],[4.7,5.9,5.475,6.1,0.0,3.2],[10.14,7.7,10.45,7.9,0.0,3.2],[13.05,7.7,13.55,7.9,0.0,3.2],[16.15,7.7,16.65,7.9,0.0,3.2],[19.25,7.7,19.54,7.9,0.0,3.2],[1.8,9.925,5.975,10.075,0.0,3.2],[8.325,9.925,10.315,10.075,0.0,3.2],[4.325,12.125,5.975,12.275,0.0,3.2],[8.325,12.125,10.315,12.275,0.0,3.2],[14.8,13.9,19.54,14.1,0.0,3.2],[10.165,13.925,15.0,14.075,0.0,3.2],[1.8,14.925,5.975,15.075,0.0,3.2],[8.325,15.125,10.315,15.275,0.0,3.2],[14.8,18.1,15.4,18.3,0.0,3.2],[16.9,18.1,17.5,18.3,0.0,3.2],[1.8,18.125,5.975,18.275,0.0,3.2],[8.325,18.125,15.0,18.275,0.0,3.2],[14.825,21.125,15.6,21.275,0.0,3.2],[16.4,21.125,17.5,21.275,0.0,3.2],[1.8,24.1,2.2,24.3,0.0,3.2],[8.1,24.1,8.7,24.3,0.0,3.2],[11.6,24.1,12.3,24.3,0.0,3.2],[14.5,24.1,15.3,24.3,0.0,3.2],[16.9,24.1,17.5,24.3,0.0,3.2],[1.8,10.075,2.0,14.925,0.0,3.2],[1.8,15.075,2.0,15.6,0.0,3.2],[1.8,17.6,2.0,18.125,0.0,3.2],[1.8,18.275,2.0,18.6,0.0,3.2],[1.8,23.8,2.0,24.1,0.0,3.2],[1.8,6.1,2.0,7.0,0.0,3.2],[1.8,9.2,2.0,9.925,0.0,3.2],[4.325,10.075,4.475,12.125,0.0,3.2],[5.325,6.1,5.475,6.4,0.0,3.2],[5.325,7.3,5.475,9.925,0.0,3.2],[5.825,10.075,5.975,10.3,0.0,3.2],[5.825,11.2,5.975,12.125,0.0,3.2],[5.825,15.075,5.975,16.2,0.0,3.2],[5.825,17.1,5.975,18.125,0.0,3.2],[8.325,10.075,8.475,10.5,0.0,3.2],[8.325,11.3,8.475,12.125,0.0,3.2],[8.325,15.275,8.475,18.125,0.0,3.2],[10.14,6.1,10.34,7.7,0.0,3.2],[10.165,7.9,10.315,9.925,0.0,3.2],[10.165,10.075,10.315,12.125,0.0,3.2],[10.165,12.275,10.315,12.4,0.0,3.2],[10.165,13.4,10.315,13.925,0.0,3.2],[10.165,14.075,10.315,14.2,0.0,3.2],[10.165,15.0,10.315,15.125,0.0,3.2],[10.165,15.275,10.315,16.1,0.0,3.2],[10.165,16.9,10.315,18.125,0.0,3.2],[14.8,14.1,15.0,15.0,0.0,3.2],[14.8,17.6,15.0,18.1,0.0,3.2],[14.825,18.3,14.975,19.0,0.0,3.2],[14.825,19.8,14.975,21.125,0.0,3.2],[14.825,21.275,14.975,24.1,0.0,3.2],[17.3,18.3,17.5,18.6,0.0,3.2],[17.3,20.4,17.5,21.125,0.0,3.2],[17.3,21.275,17.5,21.4,0.0,3.2],[17.3,22.2,17.5,24.1,0.0,3.2],[19.34,7.9,19.54,10.0,0.0,3.2],[19.34,11.6,19.54,13.9,0.0,3.2],[5.6,5.9,6.9,6.1,-0.2,3.2],[8.9,5.9,10.04,6.1,-0.2,3.2],[2.6,5.9,4.7,6.1,-0.2,3.2],[1.8,7.0,2.0,9.2,-0.2,3.2],[10.45,7.7,13.05,7.9,-0.2,3.2],[13.55,7.7,16.15,7.9,-0.2,3.2],[16.65,7.7,19.25,7.9,-0.2,3.2],[19.34,10.0,19.54,11.6,-0.2,3.2],[1.8,15.6,2.0,17.6,-0.2,3.2],[1.8,18.6,2.0,23.8,-0.2,3.2],[12.3,24.1,14.5,24.3,-0.2,3.2],[14.8,15.0,15.0,17.6,-0.2,3.2],[15.4,18.1,16.9,18.3,-0.2,3.2],[17.3,18.6,17.5,20.4,-0.2,3.2],[15.3,24.1,16.9,24.3,-0.2,3.2],[14.9,18.1,17.4,18.3,-0.1,4.0],[14.9,24.1,17.4,24.3,-0.1,4.0],[17.3,18.2,17.5,24.2,-0.1,4.0],[5.4,5.9,5.6,6.1,3.2,6.4],[10.04,5.9,10.24,6.1,3.2,6.4],[1.8,5.9,2.4,6.1,3.4,6.4],[4.9,5.9,5.4,6.1,3.4,6.4],[10.24,5.9,10.6,6.1,3.4,6.4],[14.5,5.9,15.0,6.1,3.4,6.4],[14.8,7.7,15.2,7.9,3.4,6.4],[17.1,7.7,17.5,7.9,3.4,6.4],[17.3,9.9,17.8,10.1,3.4,6.4],[19.2,9.9,19.54,10.1,3.4,6.4],[1.8,9.925,4.5,10.075,3.4,6.4],[5.3,9.925,5.4,10.075,3.4,6.4],[10.165,9.925,10.6,10.075,3.4,6.4],[12.2,9.925,15.6,10.075,3.4,6.4],[16.4,9.925,17.5,10.075,3.4,6.4],[8.325,13.525,10.315,13.675,3.4,6.4],[14.8,13.9,15.4,14.1,3.4,6.4],[18.8,13.9,19.54,14.1,3.4,6.4],[10.165,14.525,15.0,14.675,3.4,6.4],[1.8,14.925,6.975,15.075,3.4,6.4],[8.325,15.925,10.315,16.075,3.4,6.4],[5.4,18.125,6.975,18.275,3.4,6.4],[10.165,18.125,15.0,18.275,3.4,6.4],[10.165,20.125,10.5,20.275,3.4,6.4],[11.3,20.125,13.3,20.275,3.4,6.4],[14.1,20.125,15.0,20.275,3.4,6.4],[5.4,24.1,5.8,24.3,3.4,6.4],[9.8,24.1,10.7,24.3,3.4,6.4],[13.9,24.1,15.0,24.3,3.4,6.4],[1.8,10.075,2.0,14.925,3.4,6.4],[1.8,15.075,2.0,15.6,3.4,6.4],[1.8,17.6,2.0,18.2,3.4,6.4],[1.8,6.1,2.0,7.0,3.4,6.4],[1.8,9.4,2.0,9.925,3.4,6.4],[4.325,10.075,4.475,14.0,3.4,6.4],[6.825,13.6,6.975,14.925,3.4,6.4],[6.825,15.075,6.975,15.3,3.4,6.4],[6.825,16.1,6.975,18.125,3.4,6.4],[8.325,13.675,8.475,15.925,3.4,6.4],[10.165,10.075,10.315,12.4,3.4,6.4],[10.165,13.4,10.315,13.525,3.4,6.4],[10.165,13.675,10.315,14.525,3.4,6.4],[10.165,14.675,10.315,15.1,3.4,6.4],[10.165,15.9,10.315,15.925,3.4,6.4],[10.165,16.075,10.315,16.9,3.4,6.4],[10.165,17.7,10.315,18.125,3.4,6.4],[10.165,18.275,10.315,20.125,3.4,6.4],[10.165,20.275,10.315,20.6,3.4,6.4],[10.165,21.4,10.315,24.1,3.4,6.4],[12.525,18.275,12.675,20.125,3.4,6.4],[14.8,14.1,15.0,14.525,3.4,6.4],[14.8,14.675,15.0,15.2,3.4,6.4],[14.8,17.6,15.0,18.125,3.4,6.4],[14.8,18.275,15.0,20.125,3.4,6.4],[14.8,20.275,15.0,20.8,3.4,6.4],[14.8,23.6,15.0,24.1,3.4,6.4],[14.8,6.1,15.0,6.2,3.4,6.4],[14.8,7.6,15.0,7.7,3.4,6.4],[14.825,7.9,14.975,9.925,3.4,6.4],[14.825,10.075,14.975,10.3,3.4,6.4],[14.825,11.1,14.975,13.9,3.4,6.4],[17.3,7.9,17.5,9.9,3.4,6.4],[19.34,10.1,19.54,10.6,3.4,6.4],[19.34,13.4,19.54,13.9,3.4,6.4],[2.4,5.9,4.9,6.1,3.1999999999999997,6.4],[1.8,7.0,2.0,9.4,3.1999999999999997,6.4],[5.6,5.9,10.04,6.1,3.1999999999999997,6.4],[10.6,5.9,14.5,6.1,3.1999999999999997,6.4],[14.8,6.2,15.0,7.6,3.1999999999999997,6.4],[15.4,13.9,18.8,14.1,3.1999999999999997,6.4],[19.34,10.6,19.54,13.4,3.1999999999999997,6.4],[15.2,7.7,17.1,7.9,3.1999999999999997,6.4],[14.8,15.2,15.0,17.6,3.1999999999999997,6.4],[1.8,15.6,2.0,17.6,3.1999999999999997,6.4],[1.8,18.2,2.0,24.2,3.1999999999999997,6.4],[1.9,24.1,5.4,24.3,3.1999999999999997,6.4],[5.8,24.1,9.8,24.3,3.1999999999999997,6.4],[14.8,20.8,15.0,23.6,3.1999999999999997,6.4],[10.7,24.1,13.9,24.3,3.1999999999999997,6.4],[17.4,7.75,19.44,7.85,3.4,4.45],[5.4,9.95,10.24,10.05,3.4,4.45],[1.9,18.15,5.4,18.25,3.4,4.45],[5.35,6.0,5.45,10.0,3.4,4.45],[5.35,18.2,5.45,24.2,3.4,4.45],[10.19,6.0,10.29,10.0,3.4,4.45],[19.39,7.8,19.49,10.0,3.4,4.45],[10.24,5.9,14.9,6.1,3.1,7.2],[14.9,7.7,17.4,7.9,3.1,7.2],[17.4,9.9,19.44,10.1,3.1,7.2],[14.9,13.9,19.44,14.1,3.1,7.2],[14.8,6.0,15.0,7.8,3.1,7.2],[17.3,7.8,17.5,10.0,3.1,7.2],[19.34,10.0,19.54,14.0,3.1,7.2],[1.8,9.9,4.6,10.1,6.6,9.6],[8.2,9.9,10.5,10.1,6.6,9.6],[14.6,9.9,15.0,10.1,6.6,9.6],[5.525,13.525,8.475,13.675,6.6,9.6],[1.8,14.9,4.5,15.1,6.6,9.6],[4.3,14.925,5.675,15.075,6.6,9.6],[10.165,16.325,15.0,16.475,6.6,9.6],[4.3,18.1,5.5,18.3,6.6,9.6],[5.3,18.125,8.475,18.275,6.6,9.6],[10.165,18.125,10.5,18.275,6.6,9.6],[11.3,18.125,13.3,18.275,6.6,9.6],[14.1,18.125,15.0,18.275,6.6,9.6],[5.3,24.1,5.8,24.3,6.6,9.6],[9.8,24.1,10.7,24.3,6.6,9.6],[13.9,24.1,15.0,24.3,6.6,9.6],[1.8,10.1,2.0,14.9,6.6,9.6],[4.3,15.1,4.5,18.1,6.6,9.6],[4.325,10.1,4.475,14.0,6.6,9.6],[5.3,18.3,5.5,18.6,6.6,9.6],[5.3,23.8,5.5,24.1,6.6,9.6],[5.525,13.675,5.675,13.8,6.6,9.6],[5.525,14.6,5.675,14.925,6.6,9.6],[8.325,13.675,8.475,18.125,6.6,9.6],[10.165,10.1,10.315,12.4,6.6,9.6],[10.165,13.4,10.315,16.325,6.6,9.6],[10.165,16.475,10.315,18.125,6.6,9.6],[10.165,18.275,10.315,18.6,6.6,9.6],[10.165,19.4,10.315,24.1,6.6,9.6],[12.525,16.475,12.675,18.125,6.6,9.6],[14.8,10.1,15.0,10.6,6.6,9.6],[14.8,15.8,15.0,16.325,6.6,9.6],[14.8,16.475,15.0,16.6,6.6,9.6],[14.8,18.0,15.0,18.125,6.6,9.6],[14.8,18.275,15.0,19.0,6.6,9.6],[14.8,23.4,15.0,24.1,6.6,9.6],[10.5,9.9,14.6,10.1,6.3999999999999995,9.6],[14.8,10.6,15.0,15.8,6.3999999999999995,9.6],[14.8,19.0,15.0,23.4,6.3999999999999995,9.6],[10.7,24.1,13.9,24.3,6.3999999999999995,9.6],[14.8,16.6,15.0,18.0,6.3999999999999995,9.6],[5.8,24.1,9.8,24.3,6.3999999999999995,9.6],[1.9,5.95,10.24,6.05,6.6,7.6499999999999995],[1.9,24.15,5.4,24.25,6.6,7.6499999999999995],[1.85,6.0,1.95,10.0,6.6,7.6499999999999995],[1.85,15.0,1.95,24.2,6.6,7.6499999999999995],[10.19,6.0,10.29,10.0,6.6,7.6499999999999995],[1.8,9.9,4.5,10.1,9.8,12.4],[1.8,14.9,4.5,15.1,9.8,12.4],[1.8,10.1,2.0,14.9,9.8,12.4],[4.3,10.1,4.5,14.15,9.8,12.4],[4.4,9.95,14.9,10.05,9.8,10.850000000000001],[4.4,18.15,5.4,18.25,9.8,10.850000000000001],[5.4,24.15,14.9,24.25,9.8,10.850000000000001],[4.35,15.0,4.45,18.2,9.8,10.850000000000001],[5.35,18.2,5.45,24.2,9.8,10.850000000000001],[14.85,10.0,14.95,24.2,9.8,10.850000000000001],[1.9,9.9,4.4,10.1,9.1,13.2],[1.9,14.9,4.4,15.1,9.1,13.2],[1.8,10.0,2.0,15.0,9.1,13.2],[4.3,10.0,4.5,15.0,9.1,13.2],[3.1300000000000003,11.3,3.19,14.1,0.0,4.4],[3.1300000000000003,11.3,3.19,14.1,3.4,7.6],[3.1300000000000003,11.3,3.19,14.1,6.6,10.8],[6.1,25.1,14.9,28.4,-0.57,0.55],[0.0,0.0,3.4,0.15,-0.45,1.8],[5.6,0.0,9.84,0.15,-0.45,1.8],[19.84,0.0,21.34,0.15,-0.45,1.8],[0.0,30.33,21.34,30.48,-0.45,1.8],[0.0,0.15,0.15,30.33,-0.45,1.8],[21.19,0.15,21.34,30.33,-0.45,1.8],[3.35,-0.17,3.85,0.33,-0.45,2.26],[5.15,-0.17,5.65,0.33,-0.45,2.26],[9.79,-0.17,10.29,0.33,-0.45,2.26],[19.39,-0.17,19.89,0.33,-0.45,2.26],[3.82,0.045,5.18,0.105,-0.4,1.3],[10.255,0.005,14.825,0.065,-0.4,1.3],[14.855,0.085,19.425,0.145,-0.4,1.3],[0.6,0.6,3.4,0.75,-0.45,2.2],[0.6,3.25,3.4,3.4,-0.45,2.2],[0.6,0.6,0.75,3.4,-0.45,2.2],[3.25,0.6,3.4,1.6,-0.45,2.2],[3.25,2.5,3.4,3.4,-0.45,2.2]],"doors":[{"name":"L0 Door leaf 0 0","lv":0,"hinge":[7.13,6.0],"angle":85},{"name":"L0 Door leaf 9 0","lv":0,"hinge":[5.4,6.43],"angle":85},{"name":"L0 Door leaf 11 0","lv":0,"hinge":[5.9,10.33],"angle":85},{"name":"L0 Door leaf 12 0","lv":0,"hinge":[8.4,10.53],"angle":-85},{"name":"L0 Door leaf 15 0","lv":0,"hinge":[10.24,12.43],"angle":-85},{"name":"L0 Door leaf 16 0","lv":0,"hinge":[10.24,14.23],"angle":-85},{"name":"L0 Door leaf 17 0","lv":0,"hinge":[10.24,16.13],"angle":85},{"name":"L0 Door leaf 18 0","lv":0,"hinge":[5.9,16.23],"angle":85},{"name":"L0 Door leaf 22 0","lv":0,"hinge":[14.9,19.03],"angle":-85},{"name":"L0 Door leaf 23 0","lv":0,"hinge":[15.63,21.2],"angle":-85},{"name":"L0 Door leaf 32 0","lv":0,"hinge":[17.4,21.43],"angle":85},{"name":"L1 Door leaf 36 0","lv":1,"hinge":[4.53,10.0],"angle":-85},{"name":"L1 Door leaf 41 0","lv":1,"hinge":[14.9,10.33],"angle":-85},{"name":"L1 Door leaf 42 0","lv":1,"hinge":[15.63,10.0],"angle":-85},{"name":"L1 Door leaf 49 0","lv":1,"hinge":[10.24,12.43],"angle":-85},{"name":"L1 Door leaf 51 0","lv":1,"hinge":[6.9,15.33],"angle":85},{"name":"L1 Door leaf 52 0","lv":1,"hinge":[10.24,15.13],"angle":85},{"name":"L1 Door leaf 53 0","lv":1,"hinge":[10.24,16.93],"angle":-85},{"name":"L1 Door leaf 60 0","lv":1,"hinge":[10.24,20.63],"angle":-85},{"name":"L1 Door leaf 61 0","lv":1,"hinge":[10.53,20.2],"angle":-85},{"name":"L1 Door leaf 62 0","lv":1,"hinge":[13.33,20.2],"angle":-85},{"name":"L2 Door leaf 70 0","lv":2,"hinge":[10.24,12.43],"angle":-85},{"name":"L2 Door leaf 71 0","lv":2,"hinge":[5.6,13.83],"angle":-85},{"name":"L2 Door leaf 74 0","lv":2,"hinge":[10.24,18.63],"angle":-85},{"name":"L2 Door leaf 75 0","lv":2,"hinge":[10.53,18.2],"angle":-85},{"name":"L2 Door leaf 76 0","lv":2,"hinge":[13.33,18.2],"angle":-85},{"name":"L3 Door leaf 82 0","lv":3,"hinge":[4.4,14.18],"angle":85}],"lift":[],"plot":[0,0,21.34,30.48],"house":[1.9,6.0,19.44,24.2],"gz":-0.45,"facts":{"gfa":659,"terraces":67,"height":12.6,"footprint":271,"solar_kwp":9.9},"palette":{"alu":["#C9CDD2",1],"bars":["#2A2B2D",1],"railing":["#26282B",1],"door_frame":["#5A3A24",1],"door_groove":["#3A2212",1],"fascia":["#E9E6DF",1],"gate_sheet":["#2B2D30",1],"lamp_glass":["#F5E7B8",1],"car_paint":["#7A1F1F",1],"car_glass":["#1E2A33",1],"tyre":["#151515",1],"headlight":["#E8EEF2",1],"taillight":["#B3261E",1],"play_frame":["#2F6FB0",1],"play_seat":["#E2B13C",1],"play_red":["#C9442F",1],"play_yellow":["#E9B731",1],"play_blue":["#2F6FB0",1],"sand":["#E2C88E",1],"playmat":["#3F8A6B",1],"wall":["#F2F0EB",1],"wood":["#C49464",1],"tile":["#D6D6D1",1],"tile_bath":["#E3E8EA",1],"plinth":["#B4B2AC",1],"lawn":["#6E9B4A",1],"grass":["#5F8A3E",1],"roof":["#3A3F47",1],"paving":["#A39F98",1],"fence":["#DCD8CF",1],"door":["#6B3E1F",1],"glass":["#A8CCE6",0.3],"glass_dark":["#2B3640",0.6],"label":["#111111",1],"wood_dark":["#4E3221",1],"wood_light":["#B98A5E",1],"headboard":["#7A5A44",1],"linen":["#F4F1EA",1],"duvet":["#E8E2D6",1],"throw":["#B5523B",1],"pillow":["#FFFFFF",1],"sofa":["#4E6875",1],"sofa_cushion":["#5C7886",1],"cushion":["#E0AC4C",1],"seat":["#8E7A63",1],"black":["#1C1C1E",1],"screen":["#0E1217",1],"steel":["#B9BCC0",1],"metal":["#34373C",1],"lampshade":["#F3E6C4",1],"vase":["#D9CDB8",1],"runner":["#C9A86A",1],"mirror":["#B8CFDB",1],"white":["#FFFFFF",1],"ceramic":["#F6F6F4",1],"water":["#8EC3E0",0.7],"appliance":["#F1F1F1",1],"wicker":["#B08A55",1],"cabinet":["#EDEAE3",1],"cab_seam":["#B9B4AA",1],"countertop":["#2F3136",1],"countertop_light":["#D8D3CA",1],"sink":["#8D9196",1],"rug":["#9E4B37",1],"rug2":["#C8B48E",1],"rug_border":["#5B3A2C",1],"curtain":["#CBB89A",1],"art1":["#2F5D8C",1],"art2":["#D9A441",1],"art3":["#B5523B",1],"frame":["#222222",1],"book1":["#7A2E2E",1],"book2":["#2E4E7A",1],"book3":["#4D6B3C",1],"book4":["#C9A23F",1],"carton":["#B48A5A",1],"jar":["#D8C9A5",1],"pot":["#B8643E",1],"leaf":["#3E7A38",1],"leaf2":["#5A9443",1],"trunk":["#6B4A2B",1],"porcelain":["#DAD8D2",1],"oak":["#C79E70",1],"stone":["#8A857C",1],"timber":["#9C6A3E",1],"render":["#F3F1EC",1],"concrete":["#9E9E9A",1],"deck":["#85634A",1],"stone_pave":["#C2BBAE",1],"pool_tile":["#5BAFD1",1],"roof_flat":["#B8B8B3",1],"carpet":["#343A4D",1],"slab":["#E8E6E0",1],"slab_top":["#B8B8B3",1],"rubber":["#2E3033",1],"frame_dark":["#232528",1],"door_oak":["#A47B52",1],"steel_brushed":["#A9ADB2",1],"quartz":["#EDEBE6",1],"oak_tread":["#B8875A",1],"coping":["#D9D4CA",1],"fence_dark":["#3A3D41",1],"gate_slat":["#2C2E31",1],"screen_white":["#F4F4F4",1],"leather":["#4A3A30",1],"leather_dark":["#2E241E",1],"tank":["#2B3A55",1],"solar":["#1B2A44",1],"gen":["#3D5A40",1],"led":["#FFF3C4",1],"timber_fin":["#8E5E36",1],"outdoor":["#D9D2C3",1],"rail":["#9FC4DA",1],"bal":["#9FC4DA",1],"parapet":["#F3F1EC",1],"garage_door":["#3B3E43",1],"shutter":["#9EA3A8",1]},"items":[],"estimate":{"date":"December 2026","currency":"GHS","scope":"Everything on the plot: the three-storey house with its solar, generator, borehole and smart-home systems, plus the boundary wall, gates, gatehouse, pool, paving and outdoor kitchen, professional fees, permits and a 15% contingency. Not included: land, loose furniture, cars, playground equipment and decor.","prices_note":"Prices are Greater Accra market ranges researched in December 2026 (cement GH\u00a2100-117 per bag in September plus the GH\u00a212 COCMAG surcharge, iron rods about GH\u00a27,500 per tonne). Building costs rose 5.1% in the year to September 2026, so re-check prices before you buy.","method_note":"Quantities are measured from this model with rules of thumb for a reinforced-concrete frame (pad footings, 300 mm columns about every 4.5 m, 200 mm slabs, 110-140 kg of steel per m\u00b3, 7 bags of cement per m\u00b3) and 6-inch blocks at 10 per m\u00b2. Lines marked \"assumed\" have no published 2026 price and are our allowance.","permits_label":"Permits (development + building), utility connections, survey and EPA screening","quantities":[["Floor area (enclosed, all floors)","659 m\u00b2"],["Terraces and balconies","67 m\u00b2"],["Ground footprint","271 m\u00b2"],["Plot coverage","42%"],["Reinforced concrete","about 278 m\u00b3"],["Reinforcement steel","about 28-35 t"],["Columns (rule of thumb)","about 20"],["Suspended slabs and roofs","668 m\u00b2"],["Blockwork","867 m\u00b2"],["Glazing","251 m\u00b2"],["Flat roofs + terraces to waterproof","280 m\u00b2"],["Bathrooms + WCs","6"],["Glass balustrades","56 m"],["Solar panels","22 (about 10 kWp)"]],"house":[{"title":"Substructure and RC frame","rows":[{"item":"Soil investigation (2-3 boreholes + lab tests) for the engineer","qty":1,"unit":"lump sum","rate":[12000,30000],"cost":[12000,30000],"src":"","note":"Assumed; required before the foundation design"},{"item":"Site clearing, setting out, excavation, hardcore, DPC, anti-termite","qty":1,"unit":"lump sum","rate":[35000,70000],"cost":[35000,70000],"src":"","note":"Assumed allowance for a 3-storey footprint"},{"item":"Cement for all concrete (C25, about 7 bags/m\u00b3)","qty":1944.5,"unit":"bags","rate":[100,129],"cost":[194450,250840],"src":"yen_mat","note":"278 m\u00b3 of concrete: footings, ground beams, slab, columns, beams, slabs, stairs, lift shaft"},{"item":"Sand for concrete (about 0.45 m\u00b3 per m\u00b3)","qty":11.4,"unit":"double-axle loads","rate":[2775,2900],"cost":[31635,33060],"src":"yen_mat","note":"One double-axle load taken as about 11 m\u00b3 (assumed)"},{"item":"Stone chippings (about 0.9 m\u00b3 per m\u00b3)","qty":20.8,"unit":"trips","rate":[1800,3500],"cost":[37440,72800],"src":"yen_mat","note":"One trip taken as about 12 m\u00b3 (assumed)"},{"item":"Reinforcement steel (110-140 kg per m\u00b3 of structure)","qty":31.5,"unit":"tonnes","rate":[7500,9300],"cost":[236250,292950],"src":"yen_mat","note":"About 28-35 t. GH\u00a27,500/t market price; high end allows for high-tensile bars, binding wire and waste"},{"item":"Formwork, props and scaffolding (hire + timber)","qty":854.2,"unit":"m\u00b2","rate":[70,130],"cost":[59794,111046],"src":"","note":"Assumed; slabs, beam sides and column faces"},{"item":"Concrete and steel-fixing labour","qty":237.1,"unit":"m\u00b3","rate":[350,600],"cost":[82985,142260],"src":"","note":"Assumed gang rates for mixing, placing, vibrating and steel fixing"},{"item":"Structural engineer's extra for the 1.8 m cantilever and transfer beams","qty":1,"unit":"lump sum","rate":[25000,60000],"cost":[25000,60000],"src":"","note":"Assumed: deeper beams and more steel at the floating box"}]},{"title":"Walls, fa\u00e7ade and roofs","rows":[{"item":"6-inch sandcrete blocks (10 per m\u00b2)","qty":8671.0,"unit":"blocks","rate":[5,8],"cost":[43355,69368],"src":"yen_mat","note":"867 m\u00b2 of walls on all floors, openings removed"},{"item":"Blockwork mortar cement (about 0.25 bag/m\u00b2)","qty":216.8,"unit":"bags","rate":[100,129],"cost":[21680,27967],"src":"yen_mat","note":""},{"item":"Blockwork labour","qty":867.1,"unit":"m\u00b2","rate":[120,213],"cost":[104052,184692],"src":"yen_block","note":"GH\u00a2213/m\u00b2 is the published Greater Accra benchmark; lower end assumed for a large job"},{"item":"Plaster/render both faces (materials + labour)","qty":1734.2,"unit":"m\u00b2","rate":[55,95],"cost":[95381,164749],"src":"","note":"Assumed: 12-15 mm cement render"},{"item":"Stone feature cladding (office and library front)","qty":17.8,"unit":"m\u00b2","rate":[450,900],"cost":[8010,16020],"src":"","note":"Assumed: natural stone strips or porcelain stone-look panels, fixed"},{"item":"Timber-look cladding (floating box)","qty":3.8,"unit":"m\u00b2","rate":[350,700],"cost":[1330,2660],"src":"","note":"Assumed: composite (WPC) boards on a frame, termite-proof"},{"item":"Dark metal cladding (second floor and stair head)","qty":74.7,"unit":"m\u00b2","rate":[400,800],"cost":[29880,59760],"src":"","note":"Assumed: aluminium composite or standing-seam panels"},{"item":"Timber-look vertical fins (stair and bedroom facades)","qty":26,"unit":"m\u00b2","rate":[450,900],"cost":[11700,23400],"src":"","note":"Assumed"},{"item":"Flat-roof and terrace waterproofing + screed to falls","qty":279.7,"unit":"m\u00b2","rate":[140,260],"cost":[39158,72722],"src":"","note":"Assumed: torch-on membrane or liquid PU, with insulation board on main roofs"},{"item":"Parapets with coping","qty":92.1,"unit":"m","rate":[350,600],"cost":[32235,55260],"src":"","note":"Assumed: 0.6-1.0 m blockwork parapet, rendered, with coping"},{"item":"Frameless glass balustrades (voids, terraces, stairs)","qty":67.6,"unit":"m","rate":[1500,3200],"cost":[101400,216320],"src":"","note":"Assumed: 12 mm laminated toughened glass in a steel shoe"},{"item":"Entrance canopy, pergolas (sky terrace) and louvre screen","qty":1,"unit":"lump sum","rate":[35000,75000],"cost":[35000,75000],"src":"","note":"Assumed"}]},{"title":"Windows, glazing and doors","rows":[{"item":"Aluminium glazing: curtain walls, sliding doors, casements (installed)","qty":251.3,"unit":"m\u00b2","rate":[1800,3500],"cost":[452340,879550],"src":"alibaba","note":"Black slim-frame, laminated or double glazing. Ex-factory price \u2248 US$110-120/m\u00b2; range adds shipping, duty, frames and fitting (our allowance)"},{"item":"Interior doors (solid core, hardware)","qty":26,"unit":"doors","rate":[1500,3500],"cost":[39000,91000],"src":"yen_mat","note":"Published GH\u00a2800-2,500 for wooden doors; upper end raised for flush oak doors with lever sets"},{"item":"Front pivot door (tall timber, smart lock)","qty":1,"unit":"lump sum","rate":[18000,40000],"cost":[18000,40000],"src":"","note":"Assumed"},{"item":"Garage sectional doors with motors","qty":3,"unit":"doors","rate":[12000,25000],"cost":[36000,75000],"src":"","note":"Assumed"}]},{"title":"Floors, ceilings, paint and joinery","rows":[{"item":"Screed to all floors (40-50 mm)","qty":726.2,"unit":"m\u00b2","rate":[45,75],"cost":[32679,54465],"src":"","note":"Assumed"},{"item":"Large-format porcelain (public rooms, baths, stair core)","qty":296.7,"unit":"m\u00b2","rate":[260,450],"cost":[77142,133515],"src":"yen_mat","note":"60x60 porcelain GH\u00a2155-260 per box (\u22481.44 m\u00b2), plus adhesive, grout and laying (assumed)"},{"item":"Engineered oak / timber-look flooring (bedrooms, lounges, study)","qty":296.7,"unit":"m\u00b2","rate":[350,700],"cost":[103845,207690],"src":"","note":"Assumed"},{"item":"Wall tiles in bathrooms (to ceiling)","qty":132,"unit":"m\u00b2","rate":[250,420],"cost":[33000,55440],"src":"yen_mat","note":""},{"item":"Terrace decking (composite)","qty":66.8,"unit":"m\u00b2","rate":[450,850],"cost":[30060,56780],"src":"","note":"Assumed"},{"item":"Ceilings: gypsum board with recessed lighting coves","qty":659.4,"unit":"m\u00b2","rate":[140,240],"cost":[92316,158256],"src":"yen_mat","note":"Gypsum board GH\u00a2180-200 per sheet; framing and labour assumed"},{"item":"Painting inside and out (emulsion, 2-3 coats)","qty":2393.6,"unit":"m\u00b2","rate":[22,40],"cost":[52659,95744],"src":"yen_mat","note":"Paint GH\u00a2281-511 per 20 L; labour assumed"},{"item":"Fitted kitchen with island, quartz tops, appliances (pantry included)","qty":1,"unit":"lump sum","rate":[90000,220000],"cost":[90000,220000],"src":"","note":"Assumed"},{"item":"Wardrobes and walk-in closet fit-out","qty":8,"unit":"rooms","rate":[8000,20000],"cost":[64000,160000],"src":"","note":"Assumed"},{"item":"Feature stair finishes: floating timber treads, steel stringers, glass","qty":1,"unit":"lump sum","rate":[60000,130000],"cost":[60000,130000],"src":"","note":"Assumed"},{"item":"Cinema fit-out (acoustic panels, riser, screen, projector, 6 recliners)","qty":1,"unit":"lump sum","rate":[45000,110000],"cost":[45000,110000],"src":"","note":"Assumed; furniture elsewhere is excluded"}]},{"title":"Plumbing, electrical and modern services","rows":[{"item":"Bathrooms and WCs: sanitaryware, shower glass, fittings","qty":6,"unit":"rooms","rate":[9000,28000],"cost":[54000,168000],"src":"yen_mat","note":"WC with cistern GH\u00a2750-2,500 published; rest assumed"},{"item":"Plumbing and drainage first + second fix","qty":659.4,"unit":"m\u00b2","rate":[110,200],"cost":[72534,131880],"src":"","note":"Assumed; stacked risers where possible"},{"item":"Electrical installation (wiring, DB, fittings, lighting)","qty":659.4,"unit":"m\u00b2","rate":[200,380],"cost":[131880,250572],"src":"yen_mat","note":"Cable GH\u00a2470-610 per 90 m coil; labour and fittings assumed"},{"item":"Split air conditioners, installed","qty":14,"unit":"units","rate":[5500,10000],"cost":[77000,140000],"src":"","note":"Assumed: 1.5-2.5 HP inverter units"},{"item":"Solar PV about 10 kWp + lithium battery + hybrid inverter","qty":1,"unit":"system","rate":[110000,190000],"cost":[110000,190000],"src":"jiji_solar","note":"GH\u00a2107,300 listed without installation; Yen 2026 guide shows large home systems up to GH\u00a2180,000+"},{"item":"Standby generator 20 kVA with changeover","qty":1,"unit":"set","rate":[67000,90000],"cost":[67000,90000],"src":"jiji_gen","note":""},{"item":"Borehole with pump","qty":1,"unit":"borehole","rate":[13000,35000],"cost":[13000,35000],"src":"yen_bore","note":""},{"item":"Water tanks (2 \u00d7 about 2,800 L) and booster pump","qty":5.6,"unit":"\u00d7 1,000 L","rate":[1200,2815],"cost":[6720,15764],"src":"yen_mat","note":"Tank price per 1,000 L published; pump assumed within the high end"},{"item":"Tank platform on the stair core: waterproof-admixture concrete, liquid waterproofing (2 coats, crossed), bonded membrane up the upstands, tiles, flood test at each stage, overflow to the storm drain","qty":1,"unit":"lump sum","rate":[15000,35000],"cost":[15000,35000],"src":"","note":"Assumed. Method from the tank-placement video; the engineer sizes the slab for about 6 t of water"},{"item":"Motorised aluminium roller shutter (guest-suite window)","qty":3.9,"unit":"m\u00b2","rate":[1200,2400],"cost":[4680,9360],"src":"","note":"Assumed"},{"item":"Smart home: CCTV, video intercom, access control, smart lighting","qty":1,"unit":"lump sum","rate":[45000,120000],"cost":[45000,120000],"src":"","note":"Assumed"},{"item":"Septic tank / biodigester and soakaway","qty":1,"unit":"lump sum","rate":[25000,55000],"cost":[25000,55000],"src":"","note":"Assumed"},{"item":"Fire safety: smoke detectors, extinguishers, fire-rated lift lobby doors","qty":1,"unit":"lump sum","rate":[12000,30000],"cost":[12000,30000],"src":"","note":"Assumed; confirm with GNFS requirements"}]}],"outside":[{"title":"Boundary wall and gates","rows":[{"item":"Boundary wall 1.8 m (footing, blocks, render, coping)","qty":93.0,"unit":"m","rate":[900,1500],"cost":[83700,139500],"src":"","note":"Assumed full rate per metre"},{"item":"Automated 9.2 m sliding gate + pedestrian gate","qty":1,"unit":"lump sum","rate":[30000,70000],"cost":[30000,70000],"src":"","note":"Assumed"},{"item":"Gatehouse (about 8 m\u00b2)","qty":1,"unit":"lump sum","rate":[35000,60000],"cost":[35000,60000],"src":"","note":"Assumed"}]},{"title":"Pool, paving and garden","rows":[{"item":"Pool 8.5 \u00d7 3.5 m: RC shell, tiles, filtration, lights","qty":1,"unit":"lump sum","rate":[150000,320000],"cost":[150000,320000],"src":"meqasa_pool","note":"Accra pools start from about US$20,000; our range for a tiled RC pool with plant room"},{"item":"Paving: driveway, paths, pool deck","qty":255.1,"unit":"m\u00b2","rate":[180,320],"cost":[45918,81632],"src":"yen_ess","note":"Interlocking pavers / stone-look slabs, laid (labour assumed)"},{"item":"Outdoor kitchen counter with BBQ, pergola","qty":1,"unit":"lump sum","rate":[25000,60000],"cost":[25000,60000],"src":"","note":"Assumed"},{"item":"Landscaping, lawn, trees, outdoor lighting, drainage","qty":1,"unit":"lump sum","rate":[30000,70000],"cost":[30000,70000],"src":"","note":"Assumed"}]}],"totals":{"house":[3097590,5768890],"outside":[399618,801132],"build":[3497208,6570022],"fees":[279777,919803],"permits":[45000,100000],"contingency":[573298,1138474],"grand":[4395283,8728299]},"per_m2":[4698,8749],"check":{"lo":2769312,"hi":4945200,"text":"Cross-check: Greater Accra guides put standard residential construction at GH\u00a24,200-5,500 per m\u00b2 and premium projects above GH\u00a27,500 per m\u00b2. For this floor area that gives {check}. Our house-only figure of {house} prices materials and trades directly; a main contractor typically adds 10-20% on top."},"cheaper":{"rows":[["Standard porcelain everywhere instead of engineered oak",[47000,114000]],["Local aluminium sliding windows instead of slim-frame imported glazing",[136000,352000]],["Render and paint instead of stone, timber-look and metal cladding",[35000,73000]],["Build the pool in a later phase",[150000,320000]],["Smaller solar system (5 kWp) now, expand later",[55000,90000]]],"total":[3869917,7484160]},"sources":{"yen_mat":["YEN.com.gh, Building Materials Prices in Ghana in 2026: Full List and Costs (Oct 2026; cement and rods from the Channel One Market Price Barometer, Sept 2026)","https://yen.com.gh/real-estate/314452-building-materials-prices-ghana-2026-full-list-costs/"],"yen_ess":["YEN.com.gh, Building a House in Ghana: Prices of Essential Building Materials in 2026","https://yen.com.gh/real-estate/316213-building-a-house-ghana-prices-essential-building-materials-2026/"],"yen_5bed":["YEN.com.gh, How Much It Costs to Build a 5-Bedroom Storey House in Ghana in 2026 (Aug 2026)","https://yen.com.gh/real-estate/310042-how-costs-build-a-5-bedroom-storey-house-ghana-2026/"],"yen_m2":["YEN.com.gh, How Much It Costs to Build a Decent 2-Bedroom Storey House in Ghana in 2026 (Greater Accra rates per m\u00b2)","https://yen.com.gh/real-estate/310328-how-costs-build-a-decent-2-bedroom-storey-house-ghana-2026/"],"yen_block":["YEN.com.gh, Estimated Cost of Building a Five-Unit Commercial Block in Ghana in 2026 (blockwork labour benchmark)","https://yen.com.gh/real-estate/311122-estimated-cost-building-a-unit-commercial-block-ghana-2026/"],"gna_cement":["Ghana News Agency, COCMAG temporary GH\u00a212 per bag surcharge (Sept 2026)","https://gna.org.gh/2026/09/cement-price-hike-looms-as-cocmag-introduces-temporary-gh\u00a212-surcharge/"],"gss":["GhanaWeb/GSS, building cost inflation 5.1% in September 2026","https://www.ghanaweb.com/wap/article.php?ID=2058651&nav=next"],"alibaba":["Alibaba: aluminium double-glazed sliding windows for Ghana, US$110-120 per m\u00b2 ex-factory (before shipping, duty, install)","https://www.alibaba.com/product-introduction/Factory-Price-Customized-Aluminum-Profile-Double_1600888006389.html"],"yen_solar":["YEN.com.gh, Cost of Installing Solar Panels at Home in Ghana in 2026","https://yen.com.gh/ghana/316225-cost-installing-solar-panels-home-ghana-2026-prices-requirements/"],"jiji_solar":["Jiji Ghana listing: 10 kW complete solar system, GH\u20b5107,300 excluding installation","https://jiji.com.gh/agbogba/power-equipments/10kw-complete-solar-system-for-big-homes-and-smes-5jpMPHUmjh9un7koW32bC0VL.html"],"jiji_gen":["Jiji Ghana: 20 kVA Perkins diesel generators, Accra listings (about GH\u20b567,000-80,000)","https://jiji.com.gh/accra-metropolitan/297-diesel-generators/20kva"],"yen_bore":["YEN.com.gh, Cost of Drilling a Borehole in Ghana in 2026","https://yen.com.gh/real-estate/314554-cost-drilling-a-borehole-ghana-2026-pump-tank-installation-fees/"],"meqasa_pool":["meQasa, How Much Do I Need To Build A Backyard Swimming Pool in Accra?","https://blog.meqasa.com/qa-how-much-do-i-need-to-build-a-backyard-swimming-pool/"],"yen_permit":["YEN.com.gh, Building Permit Costs in Ghana in 2026 (Ga West 2026 fee schedule as example)","https://yen.com.gh/real-estate/314630-building-permit-costs-ghana-2026-fees-requirements-how-apply/"],"yen_units":["YEN.com.gh, Four Chamber-and-Hall Units (drawings, permits and professional fees line)","https://yen.com.gh/real-estate/311245-how-cost-build-chamber-hall-units-rent-ghana/"]}}};
+(function(){
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isTouch = matchMedia('(pointer: coarse)').matches;
+if (isTouch) document.getElementById('hint').textContent = 'One finger turns the model. Pinch to zoom. Two fingers move around. Tap any room for details.';
+
+const PAL = DATA.palette;
+function col(k){ return new THREE.Color(PAL[k][0]).convertSRGBToLinear(); }
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.localClippingEnabled = true;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xD6E2E6);
+scene.fog = new THREE.Fog(0xD6E2E6, 70, 160);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = true;
+controls.minDistance = 2; controls.maxDistance = 120; controls.maxPolarAngle = Math.PI/2 - 0.04;
+
+scene.add(new THREE.HemisphereLight(0xEAF2FF, 0x5B6B3A, 0.75));
+const sun = new THREE.DirectionalLight(0xFFF4E0, 0.85);
+sun.position.set(-4, 32, 22); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:110});
+sun.shadow.bias = -0.0005;
+const HB = DATA.house, LVS = DATA.levels, TOPZ = LVS[LVS.length-1].z + 2.8;
+const CX = (HB[0]+HB[2])/2, CZ = -(HB[1]+HB[3])/2;
+document.getElementById('fGfa').textContent = 'about ' + DATA.facts.gfa + ' m²';
+document.getElementById('fHeight').textContent = 'about ' + DATA.facts.height + ' m';
+document.getElementById('draftNo').textContent = DATA.draft;
+sun.target.position.set(CX,0,CZ); sun.position.add(new THREE.Vector3(CX,0,CZ)); scene.add(sun, sun.target);
+
+// ground beyond plot
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400,400), new THREE.MeshLambertMaterial({color:col('grass')}));
+ground.rotation.x = -Math.PI/2; ground.position.set(CX,DATA.gz-0.04,CZ); ground.receiveShadow = true; scene.add(ground);
+
+const mats = {};
+function mat(k, double){
+  const key = k + (double ? '_d' : '');
+  if (!mats[key]) {
+    const a = PAL[k][1], shiny = ['steel','mirror','glass','glass_dark','screen','water','countertop'].includes(k);
+    const o = {color:col(k), roughness: shiny ? 0.25 : 0.85, metalness: k==='steel' ? 0.5 : 0};
+    if (a < 1) Object.assign(o,{transparent:true, opacity:a, depthWrite:false});
+    if (double) o.side = THREE.DoubleSide;
+    mats[key] = new THREE.MeshStandardMaterial(o);
+  }
+  return mats[key];
+}
+const unit = new THREE.BoxGeometry(1,1,1);
+const groups = {deco:new THREE.Group(),wdeco:new THREE.Group(),site:new THREE.Group(),roof:new THREE.Group(),fence:new THREE.Group(),wall:new THREE.Group(),struct:new THREE.Group(),furn:new THREE.Group(),floor:new THREE.Group(),labels:new THREE.Group()};
+Object.values(groups).forEach(g=>scene.add(g));
+const wallMeshes = [];
+function boxMesh(x0,y0,z0,x1,y1,z1,material){
+  const m = new THREE.Mesh(unit, material);
+  m.scale.set(Math.max(x1-x0,0.001), Math.max(z1-z0,0.001), Math.max(y1-y0,0.001));
+  m.position.set((x0+x1)/2,(z0+z1)/2,-(y0+y1)/2);
+  m.castShadow = !material.transparent; m.receiveShadow = true;
+  return m;
+}
+DATA.items.forEach(it=>{            // only the roof pieces now; everything else comes from the Blender model
+  const [x0,y0,z0,x1,y1,z1,mk,g] = it;
+  groups[g].add(boxMesh(x0,y0,z0,x1,y1,z1,mat(mk)));
+});
+
+// room geometry facts (floors themselves come from the model; one material per room so it can glow)
+const floors = [];
+function roomAt(px, py, lv){ return DATA.rooms.findIndex(r=>r.lv===lv && !(r.outdoor && lv>0) && r.parts.some(p=>px>=p[0]&&px<=p[2]&&py>=p[1]&&py<=p[3])); }
+function outdoorAt(px, py){ return DATA.rooms.findIndex(r=>r.outdoor && r.parts.some(p=>px>=p[0]&&px<=p[2]&&py>=p[1]&&py<=p[3])); }
+function levelOfZ(z){ let k = 0; LVS.forEach((L,i)=>{ if (z >= L.z - 0.3) k = i; }); return k; }
+const LVNAME = ['Ground floor','First floor','Second floor','Roof'];
+DATA.rooms.forEach((r,i)=>{
+  r.area = r.parts.reduce((s,p)=>s+(p[2]-p[0])*(p[3]-p[1]),0);
+  r.main = r.parts.reduce((b,p)=>((p[2]-p[0])*(p[3]-p[1]) > (b[2]-b[0])*(b[3]-b[1]) ? p : b));
+  r.box = [Math.min(...r.parts.map(p=>p[0])),Math.min(...r.parts.map(p=>p[1])),Math.max(...r.parts.map(p=>p[2])),Math.max(...r.parts.map(p=>p[3]))];
+});
+
+// the Blender model (walls, doors, windows, furniture, decor, site)
+const cutPlane = new THREE.Plane(new THREE.Vector3(0,-1,0), 1.2);
+const wallMats = [];
+function groupFor(name){
+  let n = name || '', lv = -1;                              // the loader turns spaces into _ and drops dots
+  const m = /^L(\d)[ _](.*)$/.exec(n);
+  if (m) { lv = +m[1]; n = m[2]; }
+  let g = 'furn';
+  if (/^(Roof[ _]slab|Roof[ _]parapet)/.test(n)) g = 'roof';
+  else if (/^(Wall|Lintel|Sill|Door|Glass|Window|Rail)[ _]/.test(n)) g = 'wall';
+  else if (/^Floor[ _]/.test(n)) g = 'floor';
+  else if (/^(Slab|Stair|Lift[ _]car|Canopy|Fins|Pergola|Solar|Louvre|Column)/.test(n)) g = 'struct';
+  else if (/^Fence/.test(n)) g = 'fence';
+  else if (lv < 0 && /^(Ground|Plot|Plinth|Driveway|Step|Walkway|Dry[ _]yard|Side[ _]path|Kitchen[ _]deck|Pool|Gate|Gatehouse)/.test(n)) g = 'site';
+  else if (/^(real_)?(art|pendant|wall_mirror)_|^Curtains/.test(n)) g = 'wdeco';
+  else if (/^(real_)?(tree|planter|car|playmat|swing|slide|sandpit|clothesline|wall_light|lounger|umbrella|bbq|generator|borehole|cctv|intercom|ev_charger|gatehouse_desk)_/.test(n) && lv <= 0) g = 'deco';
+  if (lv < 0) lv = 0;
+  return {g, lv};
+}
+const doorPivots = [];
+function setDoors(open){ doorPivots.forEach(d => d.target = open ? d.open : 0); }
+function updateDoors(dt){
+  doorPivots.forEach(d => { if (d.cur !== d.target){ d.cur += (d.target - d.cur) * Math.min(1, dt * 5); if (Math.abs(d.target - d.cur) < 0.002) d.cur = d.target; d.pv.rotation.y = d.cur; } });
+}
+function getGLB(){
+  const b64 = document.getElementById('glb').textContent.trim();
+  if (b64 && b64.length > 100) {
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    return Promise.resolve(bytes.buffer);
+  }
+  if (location.protocol === 'file:') return Promise.reject(new Error('file'));
+  return fetch(window.GLB_URL).then(r=>{ if (!r.ok) throw new Error('model '+r.status); return r.arrayBuffer(); });
+}
+function loadHouse(){
+  return getGLB().then(buf => new Promise((resolve, reject)=>{
+    const bytes = new Uint8Array(buf);
+    const cib = window.createImageBitmap;
+    window.createImageBitmap = undefined;      // use plain image loading (works inside the hosted page)
+    try {
+      new THREE.GLTFLoader().parse(bytes.buffer, '', gltf=>{
+        const root = gltf.scene;
+        root.children.slice().forEach(node=>{
+          const r = groupFor(node.name);
+          root.remove(node); node.userData.lv = r.lv;
+          groups[r.g].add(node);
+        });
+        groups.floor.children.forEach(f=>{       // tag each floor with its room and give the room its own material
+          const c = new THREE.Box3().setFromObject(f).getCenter(new THREE.Vector3());
+          const i = roomAt(c.x, -c.z, f.userData.lv); if (i < 0) return;
+          f.traverse(o=>{ if (!o.isMesh) return;
+            o.userData.room = i;
+            if (!floors[i]) floors[i] = o.material.clone();
+            o.material = floors[i];
+          });
+        });
+        doorPivots.length = 0;                   // hinge each door leaf so walk mode can swing it open
+        (DATA.doors || []).forEach(d=>{
+          const node = groups.wall.getObjectByName(d.name.replace(/ /g,'_'));
+          if (!node) return;
+          const pv = new THREE.Group(); pv.position.set(d.hinge[0], 0, -d.hinge[1]); pv.userData.lv = d.lv;
+          groups.wall.add(pv); node.parent.remove(node); node.position.sub(pv.position); pv.add(node);
+          doorPivots.push({pv, open: THREE.MathUtils.degToRad(d.angle), cur: 0, target: 0});
+        });
+        const clones = new Map();
+        for (const g of Object.keys(groups)) groups[g].traverse(o=>{
+          if (!o.isMesh) return;
+          const tr = [].concat(o.material).some(m=>m.transparent);
+          o.castShadow = !tr; o.receiveShadow = true;
+          if (g==='wall'){
+            o.material = [].concat(o.material).map(m=>{
+              if (!clones.has(m)){ const c = m.clone(); clones.set(m,c); wallMats.push(c); }
+              return clones.get(m);
+            });
+            if (o.material.length===1) o.material = o.material[0];
+          }
+        });
+        resolve();
+      }, reject);
+    } catch(e){ reject(e); }
+    window.createImageBitmap = cib;
+  }));
+}
+
+// room name labels
+function makeLabel(r){
+  const c = document.createElement('canvas'), s = 2; c.width = 512*s; c.height = 160*s;
+  const x = c.getContext('2d'); x.scale(s,s);
+  x.textAlign='center'; x.textBaseline='middle';
+  x.font = '700 58px "Barlow Condensed", "Arial Narrow", sans-serif';
+  x.lineWidth = 8; x.strokeStyle='rgba(255,255,255,.92)'; x.fillStyle='#1E2B3A';
+  let fs = 58; x.font = '700 '+fs+'px "Barlow Condensed", "Arial Narrow", sans-serif';
+  while (x.measureText(r.n).width > 490 && fs > 30){ fs -= 2; x.font = '700 '+fs+'px "Barlow Condensed", "Arial Narrow", sans-serif'; }
+  x.strokeText(r.n,256,58); x.fillText(r.n,256,58);
+  x.font = '500 38px "Barlow", sans-serif'; x.fillStyle='#4B5763';
+  const p = r.main, dims = r.parts.length>1 ? r.area.toFixed(1)+' m²' : (p[2]-p[0]).toFixed(1)+' × '+(p[3]-p[1]).toFixed(1)+' m';
+  x.strokeText(dims,256,118); x.fillText(dims,256,118);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));
+  const w = Math.max(Math.min((p[2]-p[0])*0.95, 3.4), 1.5); sp.scale.set(w, w*160/512, 1);
+  const z0 = r.outdoor ? DATA.gz : LVS[r.lv].z;
+  sp.position.set((p[0]+p[2])/2, z0 + 2.2, -(p[1]+p[3])/2); sp.renderOrder = 10; sp.userData.lv = r.lv; sp.userData.z0 = z0; sp.userData.outdoor = !!r.outdoor;
+  return sp;
+}
+function buildLabels(){ groups.labels.clear(); DATA.rooms.forEach(r=>{ if (r.t !== 'roof' && r.t !== 'void') groups.labels.add(makeLabel(r)); }); }
+
+// room list
+const list = document.getElementById('roomList');
+DATA.rooms.forEach((r,i)=>{
+  const prev = DATA.rooms[i-1];
+  const head = r.outdoor ? 'Outside' : LVNAME[r.lv];
+  const prevHead = prev ? (prev.outdoor ? 'Outside' : LVNAME[prev.lv]) : null;
+  if (head !== prevHead) {
+    const h = document.createElement('li'); h.className = 'list-head'; h.textContent = head; list.appendChild(h);
+  }
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.innerHTML = r.n + ' <span>' + r.area.toFixed(1) + ' m²</span>';
+  b.addEventListener('click',()=>{ if (walk.on) { walkTo(i); return; } if (!r.outdoor) setLevel(r.lv, true); selectRoom(i); focusRoom(i); });
+  li.appendChild(b); list.appendChild(li);
+});
+
+// selection
+let selected = -1;
+const card = document.getElementById('card');
+function selectRoom(i){
+  if (selected>=0 && floors[selected]) floors[selected].emissive.setHex(0x000000);
+  selected = i;
+  list.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-current', j===i ? 'true':'false'));
+  if (i<0){ card.classList.remove('show'); return; }
+  if (floors[i]) { floors[i].emissive.setHex(0xF2B705); floors[i].emissiveIntensity = 0.35; }
+  const r = DATA.rooms[i], A = r.area;
+  document.getElementById('cName').textContent = r.n + (r.outdoor ? '' : ' · ' + LVNAME[r.lv]);
+  const ft = m=>{ const inch = Math.round(m*39.3701); return Math.floor(inch/12)+'′ '+(inch%12)+'″'; };
+  const row = (label, m)=>'<tr><th>'+label+'</th><td>'+m.toFixed(2)+' m <span>('+ft(m)+')</span></td></tr>';
+  const lb = p=>{ const a=p[2]-p[0], b=p[3]-p[1]; return row('Length', Math.max(a,b)) + row('Breadth', Math.min(a,b)); };
+  let html = '';
+  if (r.parts.length === 1) html = lb(r.parts[0]);
+  else {
+    const parts = r.parts.slice().sort((a,b)=>(b[2]-b[0])*(b[3]-b[1])-(a[2]-a[0])*(a[3]-a[1]));
+    parts.forEach((p,k)=>{ html += '<tr class="part"><th colspan="2">'+(k===0?'Main part':'Extension')+'</th></tr>' + lb(p); });
+  }
+  html += '<tr><th>Area</th><td>'+A.toFixed(1)+' m² <span>('+Math.round(A*10.764)+' sq ft)</span></td></tr>';
+  document.getElementById('cDims').innerHTML = html;
+  document.getElementById('cNote').textContent = r.note;
+  card.classList.add('show');
+}
+document.getElementById('cardClose').addEventListener('click',()=>selectRoom(-1));
+
+// camera moves
+let anim = null;
+function flyTo(pos, target){
+  const p0 = camera.position.clone(), t0 = controls.target.clone();
+  if (reduceMotion){ camera.position.copy(pos); controls.target.copy(target); controls.update(); return; }
+  anim = {p0,t0,p1:pos,t1:target,start:performance.now(),dur:900};
+}
+controls.addEventListener('start',()=>{ anim = null; });
+const center = new THREE.Vector3(CX,0,CZ);
+const views = {
+  plan:    ()=>({pos:new THREE.Vector3(CX,34+lvZ(),CZ+0.01), target:new THREE.Vector3(CX,lvZ(),CZ), roof:false, labels:true, lv: level==='all' ? 0 : level}),
+  '3d':    ()=>({pos:new THREE.Vector3(CX-18,22,CZ+26), target:new THREE.Vector3(CX,3,CZ), roof:true, labels:level!=='all', lv: level}),
+  outside: ()=>({pos:new THREE.Vector3(-4,3.2,8), target:new THREE.Vector3(CX,4.5,CZ), roof:true, labels:false, lv:'all'}),
+};
+const tRoof = document.getElementById('tRoof'), tLabels = document.getElementById('tLabels');
+function setView(name){
+  if (name === 'walk'){ startWalk(); return; }
+  if (walk.on) stopWalk();
+  const v0 = views[name](); setLevel(v0.lv, false);
+  const v = views[name]();
+  document.querySelectorAll('.seg button[data-view]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.view===name ? 'true':'false'));
+  tRoof.checked = v.roof; tLabels.checked = v.labels; applyToggles();
+  flyTo(v.pos, v.target);
+}
+function focusRoom(i){
+  const r = DATA.rooms[i], b = r.box, cx=(b[0]+b[2])/2, cz=-(b[1]+b[3])/2, s=Math.max(b[2]-b[0], b[3]-b[1]);
+  const z = r.outdoor ? DATA.gz : LVS[r.lv].z;
+  if (!r.outdoor){ tRoof.checked = false; tLabels.checked = true; applyToggles(); }
+  document.querySelectorAll('.seg button[data-view]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  flyTo(new THREE.Vector3(cx-s*0.35, z+4.5+s*0.9, cz+3+s*0.9), new THREE.Vector3(cx,z+0.6,cz));
+  if (window.innerWidth<=720) setSheet(false);
+}
+document.querySelectorAll('.seg button[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+// ---------- floors (levels) ----------
+let level = 'all';
+function lvZ(){ return level === 'all' ? 0 : LVS[level].z; }
+function setLevel(v, apply){
+  level = (v === 'all' || v === undefined) ? 'all' : +v;
+  document.querySelectorAll('#lvSeg button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.lv) === String(level) ? 'true' : 'false'));
+  if (level !== 'all' && apply !== false){ tRoof.checked = false; tLabels.checked = true; }
+  if (apply !== false) applyToggles();
+}
+document.querySelectorAll('#lvSeg button').forEach(b=>b.addEventListener('click',()=>{
+  setLevel(b.dataset.lv, true);
+  if (walk.on) return;
+  document.querySelectorAll('.seg button[data-view]').forEach(x=>x.setAttribute('aria-pressed','false'));
+  const z = lvZ(); flyTo(new THREE.Vector3(CX-14, z+18, CZ+20), new THREE.Vector3(CX, z, CZ));
+}));
+
+// toggles
+const tFurn=document.getElementById('tFurn'), tCut=document.getElementById('tCut'), tFence=document.getElementById('tFence');
+function applyToggles(){
+  const all = level === 'all', top = all ? LVS.length : level;
+  groups.roof.visible = tRoof.checked;
+  groups.furn.visible = tFurn.checked;
+  groups.labels.visible = tLabels.checked;
+  groups.fence.visible = tFence.checked;
+  groups.wdeco.visible = tFurn.checked && !tCut.checked;
+  for (const g of Object.values(groups)) g.children.forEach(n=>{
+    if (n.userData.lv === undefined) return;
+    if (g === groups.labels) n.visible = !all ? (n.userData.outdoor ? level === 0 : n.userData.lv === level) : (n.userData.outdoor || n.userData.lv === 0);
+    else n.visible = all || n.userData.lv <= top;
+  });
+  const cut = tCut.checked;
+  cutPlane.constant = (all ? LVS[2].z : LVS[level].z) + 1.2;
+  wallMats.forEach(m=>{
+    m.clippingPlanes = cut ? [cutPlane] : null;
+    m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
+    m.needsUpdate = true;
+  });
+  groups.labels.children.forEach(s=>s.position.y = s.userData.z0 + (cut ? 1.5 : 2.2));
+}
+[tRoof,tFurn,tLabels,tCut,tFence].forEach(t=>t.addEventListener('change',applyToggles));
+
+// click/tap to pick a room
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown',e=>{ down = {x:e.clientX,y:e.clientY}; });
+renderer.domElement.addEventListener('pointerup',e=>{
+  if (walk.on) return;
+  if (!down || Math.hypot(e.clientX-down.x, e.clientY-down.y) > 6) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX-rect.left)/rect.width)*2-1, -((e.clientY-rect.top)/rect.height)*2+1);
+  ray.setFromCamera(ndc, camera);
+  const vis = g => g.visible ? g.children.filter(n=>n.visible) : [];
+  const targets = [...vis(groups.floor), ...vis(groups.site), ...vis(groups.deco), ...vis(groups.furn), ...vis(groups.struct), ...vis(groups.roof), ...vis(groups.wall)];
+  const hit = ray.intersectObjects(targets, true)[0];
+  if (!hit) { selectRoom(-1); return; }
+  const px = hit.point.x, py = -hit.point.z, lv = levelOfZ(hit.point.y);
+  let i = roomAt(px, py, lv); if (i < 0) i = outdoorAt(px, py);
+  selectRoom(i);
+});
+
+// ---------- walk-through mode ----------
+const walk = {on:false, yaw:0, pitch:0, x:4.5, y:1.2, z:1.15, feet:DATA.gz, keys:{}, jx:0, jy:0, look:null, saved:null, room:null};
+if (isTouch) document.body.classList.add('touch');
+function surfacesAt(x,y){
+  const out = [DATA.gz];
+  for (const F of DATA.floors) if (x>=F[0]&&x<=F[2]&&y>=F[1]&&y<=F[3]) out.push(F[4]);
+  for (const R of DATA.ramps) if (x>=R[0]&&x<=R[2]&&y>=R[1]&&y<=R[3]) out.push(R[4] + (R[5]-R[4]) * (y-R[1]) / Math.max(R[3]-R[1], 1e-6));
+  return out;
+}
+function levelAt(x,y,feet){            // highest surface you can step onto from where your feet are
+  const f = feet === undefined ? walk.feet : feet;
+  let best = -1e9; for (const z of surfacesAt(x,y)) if (z <= f + 0.45 && z > best) best = z;
+  return best > -1e8 ? best : Math.min(...surfacesAt(x,y));
+}
+function blocked(x,y,feet){
+  const r = 0.22, f = feet === undefined ? walk.feet : feet, lo = f + 0.3, hi = f + 1.75;
+  return DATA.collide.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3]&&hi>b[4]&&lo<b[5]);
+}
+function startWalk(){
+  walk.on = true; anim = null; controls.enabled = false; selectRoom(-1);
+  walk.saved = {roof:tRoof.checked, labels:tLabels.checked, cut:tCut.checked};
+  tRoof.checked = true; tLabels.checked = false; tCut.checked = false; applyToggles();
+  if (walk.x === 4.5 && walk.y === 1.2) walk.yaw = 0;
+  walk.feet = levelAt(walk.x, walk.y); walk.z = walk.feet + 1.6; walk.room = null;
+  setLevel('all', true); tRoof.checked = true; applyToggles();
+  camera.rotation.order = 'YXZ'; camera.near = 0.05; resize();
+  document.body.classList.add('walking');
+  document.querySelectorAll('.seg button[data-view]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.view==='walk' ? 'true':'false'));
+  if (window.innerWidth<=720) setSheet(false);
+  setDoors(true);
+}
+function stopWalk(){
+  setDoors(false);
+  walk.on = false; walk.keys = {}; walk.jx = walk.jy = 0;
+  controls.enabled = true; camera.rotation.order = 'XYZ'; camera.near = 0.1;
+  if (walk.saved){ tRoof.checked = walk.saved.roof; tLabels.checked = walk.saved.labels; tCut.checked = walk.saved.cut; applyToggles(); }
+  document.body.classList.remove('walking'); resize();
+}
+function walkTo(i){
+  const r = DATA.rooms[i], p = r.main; let x=(p[0]+p[2])/2, y=(p[1]+p[3])/2;
+  const f0 = r.outdoor ? DATA.gz : LVS[r.lv].z;
+  for (const [dx,dy] of [[0,0],[0.4,0],[-0.4,0],[0,0.4],[0,-0.4],[0.6,0.6],[-0.6,-0.6]]) if (!blocked(x+dx,y+dy,f0)) { x += dx; y += dy; break; }
+  walk.x = x; walk.y = y; walk.feet = levelAt(x,y,f0); walk.z = walk.feet + 1.6;
+  if (window.innerWidth<=720) setSheet(false);
+}
+if (!DATA.lift || !DATA.lift.length) document.getElementById('liftBtns').remove();
+document.querySelectorAll('#liftBtns button').forEach(b=>b.addEventListener('click',()=>{
+  const s = DATA.lift[+b.dataset.stop]; if (!s) return;
+  walk.x = s.x; walk.y = s.y; walk.yaw = s.yaw; walk.pitch = 0; walk.feet = LVS[s.lv].z; walk.z = walk.feet + 1.6;
+  setDoors(true);
+}));
+document.getElementById('walkExit').addEventListener('click',()=>setView('3d'));
+window.MT = {walk, levelAt, setLevel, step: (dt, n)=>{ for (let i=0;i<(n||1);i++) walkUpdate(dt); }};   // small hook for automated checks
+window.addEventListener('keydown',e=>{
+  if (!walk.on) return;
+  if (e.key === 'Escape'){ setView('3d'); return; }
+  if (e.target && /INPUT|BUTTON/.test(e.target.tagName) && e.key === ' ') return;
+  walk.keys[e.key.toLowerCase()] = true; walk.shift = e.shiftKey;
+  if (e.key.startsWith('Arrow')) e.preventDefault();
+});
+window.addEventListener('keyup',e=>{ walk.keys[e.key.toLowerCase()] = false; walk.shift = e.shiftKey; });
+window.addEventListener('blur',()=>{ walk.keys = {}; });
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if (!walk.on) return;
+  walk.look = {id:e.pointerId, x:e.clientX, y:e.clientY};
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if (!walk.on || !walk.look || e.pointerId !== walk.look.id) return;
+  const k = e.pointerType === 'touch' ? 0.006 : 0.004;
+  walk.yaw -= (e.clientX - walk.look.x) * k;
+  walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - (e.clientY - walk.look.y) * k));
+  walk.look.x = e.clientX; walk.look.y = e.clientY;
+});
+['pointerup','pointercancel'].forEach(ev=>renderer.domElement.addEventListener(ev,e=>{ if (walk.look && e.pointerId===walk.look.id) walk.look = null; }));
+(function(){                                   // on-screen joystick for phones
+  const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob'); let id = null;
+  function set(e){
+    const r = joy.getBoundingClientRect(), R = r.width/2 - 10;
+    let dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+    const L = Math.hypot(dx,dy); if (L > R){ dx *= R/L; dy *= R/L; }
+    knob.style.transform = 'translate('+dx+'px,'+dy+'px)'; walk.jx = dx/R; walk.jy = dy/R;
+  }
+  joy.addEventListener('pointerdown',e=>{ id = e.pointerId; joy.setPointerCapture(id); set(e); e.preventDefault(); });
+  joy.addEventListener('pointermove',e=>{ if (e.pointerId===id) set(e); });
+  ['pointerup','pointercancel'].forEach(ev=>joy.addEventListener(ev,e=>{ if (e.pointerId!==id) return; id=null; walk.jx=walk.jy=0; knob.style.transform=''; }));
+})();
+function walkUpdate(dt){
+  const K = walk.keys;
+  let fwd = (K.w||K.arrowup?1:0) - (K.s||K.arrowdown?1:0) - walk.jy;
+  let side = (K.d?1:0) - (K.a?1:0) + walk.jx;
+  walk.yaw += ((K.arrowleft||K.q?1:0) - (K.arrowright||K.e?1:0)) * 1.8 * dt;
+  const mag = Math.hypot(fwd, side); if (mag > 1){ fwd /= mag; side /= mag; }
+  const sp = (walk.shift ? 3.2 : 1.6) * dt;
+  const fx = -Math.sin(walk.yaw), fy = Math.cos(walk.yaw), rx = Math.cos(walk.yaw), ry = Math.sin(walk.yaw);
+  const nx = walk.x + (fwd*fx + side*rx) * sp, ny = walk.y + (fwd*fy + side*ry) * sp;
+  const ok = (x,y)=> !blocked(x,y) && levelAt(x,y) > walk.feet - 1.0;   // no walking off a slab edge
+  if (ok(nx, walk.y)) walk.x = nx;
+  if (ok(walk.x, ny)) walk.y = ny;
+  walk.feet = levelAt(walk.x, walk.y);
+  const target = walk.feet + 1.6;
+  walk.z += (target - walk.z) * Math.min(1, dt * 10);
+  camera.position.set(walk.x, walk.z, -walk.y);
+  camera.rotation.set(walk.pitch, walk.yaw, 0);
+  const lv = levelOfZ(walk.feet);
+  let i = walk.feet > DATA.gz + 0.2 ? roomAt(walk.x, walk.y, lv) : -1; if (i < 0) i = outdoorAt(walk.x, walk.y);
+  const name = i >= 0 ? DATA.rooms[i].n + (DATA.rooms[i].outdoor ? '' : ' · ' + ['G','1','2','Roof'][lv]) : (walk.y < 6 ? 'Front yard' : walk.y > 24.2 ? 'Back garden' : 'Garden');
+  if (name !== walk.room){ walk.room = name; document.getElementById('walkRoom').textContent = name;
+    document.querySelectorAll('#liftBtns button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.stop === lv && i>=0 && /Landing|Hall/.test(DATA.rooms[i].n))));
+  }
+}
+
+// ---------- cost estimate ----------
+(function(){
+  const E = DATA.estimate; if (!E) { document.getElementById('estOpen').hidden = true; return; }
+  const k = v => v >= 1e6 ? (v/1e6).toFixed(2).replace(/\.?0+$/,'') + 'M' : Math.round(v/1000) + 'k';
+  const money = v => 'GH₵' + (Math.round(v/100)*100).toLocaleString('en-GB');
+  const rng = r => money(r[0]) + ' – ' + money(r[1]);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const T = E.totals;
+  document.getElementById('estTeaser').textContent = 'GH₵' + k(T.grand[0]) + '–' + k(T.grand[1]);
+  document.getElementById('estDate').textContent = E.date;
+  document.getElementById('estScope').textContent = E.scope;
+  document.getElementById('estPrices').textContent = E.prices_note;
+  document.getElementById('estMethod').textContent = E.method_note;
+  document.getElementById('estTotal').innerHTML = rng(T.grand) + '<small>House alone: about GH₵' + E.per_m2[0].toLocaleString('en-GB') + '–' + E.per_m2[1].toLocaleString('en-GB') + ' per m² of floor, before fees and contingency</small>';
+  const sumRow = (label, r, cls) => '<tr' + (cls ? ' class="'+cls+'"' : '') + '><td>' + label + '</td><td class="n">' + money(r[0]) + '</td><td class="n">' + money(r[1]) + '</td></tr>';
+  const secTot = s => [s.rows.reduce((a,r)=>a+r.cost[0],0), s.rows.reduce((a,r)=>a+r.cost[1],0)];
+  let sum = '<tr><th>Part</th><th class="n">Low</th><th class="n">High</th></tr>';
+  E.house.forEach(s => sum += sumRow('House: ' + s.title.charAt(0).toLowerCase() + s.title.slice(1), secTot(s)));
+  E.outside.forEach(s => sum += sumRow(s.title, secTot(s)));
+  sum += sumRow('Construction subtotal', T.build, 'tot');
+  sum += sumRow('Professional fees (architect, engineer, QS: 8–14%)', T.fees);
+  sum += sumRow(E.permits_label || 'Permits, ECG/water connections, septic', T.permits);
+  sum += sumRow('Contingency (15%)', T.contingency);
+  sum += sumRow('Total estimate', T.grand, 'grand');
+  document.getElementById('estSum').innerHTML = sum;
+  if (E.cheaper){
+    let ch = '<h3>A cheaper version of the same plan</h3><table><tr><th>Change</th><th class="n">Saves (low)</th><th class="n">Saves (high)</th></tr>';
+    E.cheaper.rows.forEach(c => ch += '<tr><td>' + esc(c[0]) + '</td><td class="n">' + money(c[1][0]) + '</td><td class="n">' + money(c[1][1]) + '</td></tr>');
+    ch += '<tr class="grand"><td>Total with all of these changes (fees, permits and contingency included)</td><td class="n">' + money(E.cheaper.total[0]) + '</td><td class="n">' + money(E.cheaper.total[1]) + '</td></tr></table>';
+    document.getElementById('estCheaper').innerHTML = ch;
+  }
+  document.getElementById('estQ').innerHTML = E.quantities.map(q => '<div><dt>' + esc(q[0]) + '</dt><dd>' + esc(q[1]) + '</dd></div>').join('');
+  const srcIdx = {}; let n = 0;
+  Object.keys(E.sources).forEach(key => srcIdx[key] = ++n);
+  let det = '';
+  [...E.house.map(s=>['House: ', s]), ...E.outside.map(s=>['', s])].forEach(([pre, s]) => {
+    const t = secTot(s);
+    det += '<details><summary><span>' + pre + esc(s.title) + '</span><span class="n">' + rng(t) + '</span></summary><div class="scroll"><table>';
+    det += '<tr><th>Item</th><th class="n">Qty</th><th class="n">Rate (GH₵)</th><th class="n">Cost</th></tr>';
+    s.rows.forEach(r => {
+      const qty = r.unit === 'lump sum' ? 'lump sum' : (r.qty.toLocaleString('en-GB') + ' ' + esc(r.unit));
+      const rate = r.rate[0].toLocaleString('en-GB') + '–' + r.rate[1].toLocaleString('en-GB');
+      const tag = r.src ? ' <sup>[' + srcIdx[r.src] + ']</sup>' : ' <span class="tag">assumed</span>';
+      det += '<tr><td>' + esc(r.item) + tag + (r.note ? '<span class="note">' + esc(r.note) + '</span>' : '') + '</td><td class="n">' + qty + '</td><td class="n">' + rate + '</td><td class="n">' + rng(r.cost) + '</td></tr>';
+    });
+    det += '</table></div></details>';
+  });
+  document.getElementById('estDetail').innerHTML = det;
+  document.getElementById('estCheck').textContent = E.check.text.replace('{check}', rng([E.check.lo, E.check.hi])).replace('{house}', rng(T.house));
+  document.getElementById('estSrc').innerHTML = Object.entries(E.sources).map(([key, s]) => '<li>[' + srcIdx[key] + '] <a href="' + esc(s[1]) + '" target="_blank" rel="noopener">' + esc(s[0]) + '</a></li>').join('');
+  const dlg = document.getElementById('est');
+  function open(){ dlg.hidden = false; document.body.style.overflow = 'hidden'; document.getElementById('estClose').focus(); }
+  function close(){ dlg.hidden = true; document.body.style.overflow = ''; document.getElementById('estOpen').focus(); }
+  document.getElementById('estOpen').addEventListener('click', open);
+  document.getElementById('estClose').addEventListener('click', close);
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
+})();
+
+// mobile sheet
+const panel = document.getElementById('panel'), sheetToggle = document.getElementById('sheetToggle');
+function setSheet(open){ panel.classList.toggle('collapsed',!open); sheetToggle.setAttribute('aria-expanded',open); document.getElementById('sheetIcon').textContent = open?'Hide':'Show'; }
+sheetToggle.addEventListener('click',()=>setSheet(panel.classList.contains('collapsed')));
+function setPanel(open){
+  document.body.classList.toggle('panel-hidden', !open);
+  document.getElementById('panelOpen').setAttribute('aria-expanded', open);
+  try { localStorage.setItem('panelHidden', open ? '0' : '1'); } catch(e){}
+  (open ? document.getElementById('panelClose') : document.getElementById('panelOpen')).focus({preventScroll:true});
+}
+document.getElementById('panelClose').addEventListener('click',()=>setPanel(false));
+document.getElementById('panelOpen').addEventListener('click',()=>setPanel(true));
+try { if (localStorage.getItem('panelHidden')==='1') document.body.classList.add('panel-hidden'); } catch(e){}
+
+// theme-aware background
+function syncSky(){
+  const dark = document.documentElement.dataset.theme==='dark' || (document.documentElement.dataset.theme!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const c = dark ? 0x22303B : 0xD6E2E6; scene.background.setHex(c); scene.fog.color.setHex(c);
+}
+syncSky(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncSky);
+
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w,h,false); camera.aspect = w/h;
+  camera.fov = (typeof walk !== 'undefined' && walk.on) ? (w < 720 ? 80 : 70) : (w < 720 ? 52 : 40); camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize); resize();
+
+const ease = t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+let lastT = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  updateDoors(dt);
+  if (walk.on){ walkUpdate(dt); renderer.render(scene,camera); requestAnimationFrame(loop); return; }
+  if (anim){
+    const t = Math.min((now-anim.start)/anim.dur,1), k = ease(t);
+    camera.position.lerpVectors(anim.p0,anim.p1,k); controls.target.lerpVectors(anim.t0,anim.t1,k);
+    if (t>=1) anim = null;
+  }
+  controls.update(); renderer.render(scene,camera); requestAnimationFrame(loop);
+}
+camera.position.set(CX-18,22,CZ+26); controls.target.set(CX,3,CZ);
+const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+Promise.all([fontsReady, loadHouse()]).then(()=>{
+  buildLabels(); applyToggles();
+  document.getElementById('loading').remove();
+  if (window.innerWidth<=720) setSheet(false);
+  setView('3d');
+  requestAnimationFrame(loop);
+}).catch(err=>{
+  console.error(err);
+  const L = document.getElementById('loading');
+  if (location.protocol === 'file:') {
+    L.style.maxWidth = '34em'; L.style.lineHeight = '1.5'; L.style.textAlign = 'center';
+    L.textContent = 'This page loads model.glb from the web server, which browsers block when the file is opened straight from disk. Open it from the live site, or open modern-tower-viewer.html (the single-file version) instead, or run "python -m http.server" in this folder and go to http://localhost:8000.';
+  } else L.textContent = 'The 3D model could not be loaded. Try refreshing the page.';
+});
+})();
+</script>
+</body>
+</html>
