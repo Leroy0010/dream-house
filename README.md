@@ -8,3 +8,7 @@ Live at **https://dream-house.leroylabs.dev**.
 - Design visualisation and rough budget only, not construction drawings. A licensed structural engineer
   must design the structure after a soil test, and the district assembly must approve the permit.
 - Furniture models: the owner's own library plus Poly Haven models (CC0, https://polyhaven.com).
+- Sketchfab models used under CC BY 4.0 (credit required; resized and simplified):
+  Charcoal Grill by newArteest; Electric Vehicle Charging Point Trydan by V2C; Hand Dryer Clean by Lady Lion Studios;
+  Soap Dispenser by Red Fox / nokillnando; Projector Screen (Low Poly) by filththemutt; Dumbbell Rack by MH;
+  Island counter by SillyPyxL. Links are in the viewer under "3D model credits".
